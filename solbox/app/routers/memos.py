@@ -186,6 +186,8 @@ async def record_memos(request: Request, user: User = Depends(require_user), db:
         return _back(form, "memo_now_short" if all(v["saw"] for v in values.values()) else "memo_see_short")
     if not (done.saved or done.queued or done.off):
         return _back(form, "memo_again" if done.again else "memo_batch_none")
+    if form.get("keep") and done.saved:
+        return _back(form, f"memo_kept.{done.unlinked}")
     return _back(form, f"memo_batch.{len(done.saved)}.{done.queued}.{done.unlinked}.{done.off}" + (f".{done.unseen}" if done.unseen else ""))
 
 
@@ -202,8 +204,7 @@ async def skip_memos(request: Request, user: User = Depends(require_user), db: S
 @router.post("/memos/unskip")
 async def unskip_memos(request: Request, user: User = Depends(require_user), db: Session = Depends(get_db)):
     form = await request.form()
-    minutes.unskip(db, user, _picked(form))
-    return _back(form, "memo_unskipped")
+    return _back(form, "memo_unskipped" if minutes.unskip(db, user, _picked(form)) else "memo_unskip_none")
 
 
 # ---------- 내 정보 › 띵즈 연결 ----------

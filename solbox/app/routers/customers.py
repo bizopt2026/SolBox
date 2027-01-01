@@ -53,9 +53,11 @@ def _detail_page(request: Request, db: Session, user: User, customer: Customer, 
     d6 = next((c.group for c in rel["main"] if c.key == "D6" and c.group), None)
     fus = [i.obj for i in d6.items if i.obj is not None] if d6 else []
     fu_rows = fu_lib.rows(db, [(f, f.activity) for f in fus], now) if fus else []
+    raw = request.query_params.get(fu_lib.NOTICE_PARAM, "")  # 이 화면의 후속 조치 줄에서 끝냈다: 여기 남아 되돌릴 수 있다 (2027-01-01). 이 고객의 일일 때만
+    toggled = fu_lib.toggled_notice(db, raw, bool(request.query_params.get(fu_lib.UNDO_PARAM)), user) if raw and fu_lib.of_customer(db, user, fu_lib.toggled_id(raw), customer.id) else None
     return render(
         request, "customers/detail.html", need_status=needs_lib.effective_status, status_code=400 if error else 200, chat=view_for(request, db, user, "customer", customer),
-        customer=customer, **rel, cards={c.key: c for c in rel["main"]}, fu_rows=fu_rows, name_needs=customer_links.same_name_needs(db, customer), ns=ns, today=now, money=money, last_contact=ui.days_ago(next_step.last_contacts(db, user, [customer.id]).get(customer.id), now),
+        customer=customer, **rel, cards={c.key: c for c in rel["main"]}, fu_rows=fu_rows, taken_undo=fu_lib.taken_undo(request, db, user), toggled=toggled, name_needs=customer_links.same_name_needs(db, customer), ns=ns, today=now, money=money, last_contact=ui.days_ago(next_step.last_contacts(db, user, [customer.id]).get(customer.id), now),
         can_delete=can_delete(user, customer), error=error, origin=origin.view(db, user, customer), meta=ui.stamp_info(db, customer),
         history=contact_history.history(db, customer, limit=contact_history.DETAIL_LIMIT),  # 맨 위 카드라 최근 몇 건만 (재비평 F4)
         same_name=same_company.candidate_partner(db, customer), contact_split=contacts.pending_split_count(customer), contact_memo=contacts.memo_view(customer),

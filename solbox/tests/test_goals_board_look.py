@@ -155,3 +155,18 @@ def test_analysis_tables_name_their_cells_and_ai_says_what_to_check(user_client,
     assert "AI가 썼어요 · 숫자와 맞는지 보고 쓰세요" in draft and "2026-01-05" not in draft and f"{ui.short_date(date(2026, 1, 5), TODAY)} ~ {ui.short_date(date(2026, 4, 4), TODAY)} 숫자만 썼어요" in draft
     for table in re.findall(r'<table class="list-table[^"]*label-table".*?</table>', page, re.S):
         assert all("data-l=" in td for td in re.findall(r'<td class="num"[^>]*>', table))
+
+
+def test_the_analysis_says_which_won_amounts_are_still_guesses(user_client, db):
+    """수주 금액을 적은 건은 그 금액으로, 비어 있는 건은 예상 금액으로 더하고 몇 건인지 숫자 칸·그림·표가 말한다."""
+    a, b = _add(db, {"name": "적은 건", "stage": "won", "amount": 900_000_000}, {"name": "빈 건", "stage": "won", "amount": 200_000_000})
+    a.won_amount = 300_000_000
+    db.commit()
+    page = user_client.get("/opportunities/analysis?period=90d").text
+    tile = page.split('class="stat-tiles past-tiles"')[1].split("</div>")[0]
+    assert "5억 원 · 1건은 예상 금액" in tile and 'id="won-guess"' in page and "아직 적지 않은 1건은 예상 금액으로 더했어요" in page
+    assert '<small class="muted">1건은 예상 금액</small>' in page.split("표로 보기")[1].split("</table>")[0]
+    b.won_amount = 250_000_000
+    db.commit()
+    page = user_client.get("/opportunities/analysis?period=90d").text
+    assert "5억 5천만 원" in page and "건은 예상 금액" not in page

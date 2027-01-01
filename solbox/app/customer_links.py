@@ -25,7 +25,7 @@ from app.models import Customer, CustomerNeed, Partner, User
 MIN_INSIDE = 3  # 등록된 이름이 이보다 짧으면 (AI, KT) 포함 비교에 쓰지 않는다: `match_mentions` 와 같은 기준
 MAX_ASKS = 10  # 한 화면에서 묻는 이름 수 (나머지는 "연결"에서 고른다)
 PICK_NEW = "new"
-NAME_FIELD, PICK_FIELD = "cust_name_", "cust_pick_"  # 폼 칸 이름 (뒤에 순번)
+NAME_FIELD, PICK_FIELD, AUTO_FIELD = "cust_name_", "cust_pick_", "cust_auto_"  # 폼 칸 이름 (뒤에 순번). auto "1" = 새 고객을 사람이 아니라 화면이 미리 골랐다
 SAME_NAMES = "이름이 같은 고객이 여럿이라 새로 만들지 않았어요. 맨 위에서 고객을 골라 주세요: {name}"
 GONE = "고른 고객이 그사이 없어졌어요. 맨 위에서 다시 골라 주세요: {name}"
 
@@ -118,12 +118,17 @@ def draft_asks(db: Session, mentioned: Iterable[str], need_names: Iterable[str],
 
 
 def answers(form: Mapping) -> list[tuple[str, str]]:
-    """폼에서 온 답 [(이름, 고른 값)]."""
+    """폼에서 온 답 [(이름, 고른 값)]. 새 고객이 미리 골라져 있었는데 고객 줄에서 있는 고객을 골랐으면 새로 만들지 않고, 하나만 골랐으면 그 이름을 그 고객으로 본다.
+    스크립트가 하는 일(app.js data-ask-line)과 같다. 표시가 없는 옛 화면에서는 누가 골랐는지 몰라 만들지도 잇지도 않는다."""
     out = []
+    linked = list(dict.fromkeys(n for x in (form.getlist("customer_ids") if hasattr(form, "getlist") else ()) if isinstance(x, str) and (n := parse_id(x)) is not None))
     for i in range(MAX_ASKS):
         name, pick = form.get(f"{NAME_FIELD}{i}"), form.get(f"{PICK_FIELD}{i}")
         if isinstance(name, str) and name.strip():
-            out.append((name.strip()[:200], pick.strip() if isinstance(pick, str) else ""))
+            pick, auto = pick.strip() if isinstance(pick, str) else "", form.get(f"{AUTO_FIELD}{i}")
+            if pick == PICK_NEW and linked and auto != "":
+                pick = str(linked[0]) if auto == "1" and len(linked) == 1 else ""
+            out.append((name.strip()[:200], pick))
     return out
 
 

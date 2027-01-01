@@ -39,8 +39,23 @@ def seen_text(outline: dict | None) -> str:
     return " · ".join([f"{n['total']}곳을 모두 봤어요", *(f"{name} {k}" for name, k in counts if k)])
 
 
-def strip(ns: NextStep | None, p: Proposal, ai_off: bool = False, here: bool = False) -> NextStep | None:
-    """제안 상세와 구성안 화면의 띠. 홈과 목록이 쓰는 할 일은 그대로이고, 이 두 화면에서만 작은 글과 버튼을 맞춘다. `here`: 확인할 곳이 이 화면에 이미 펴져 있다 (같은 곳으로 가는 큰 버튼을 두지 않는다)."""
+LOOK_SAY = "맞는지 보고, 빈 곳은 적거나 비워 둬요."
+CUT_HINT = "모르면 빼 두세요. 뺀 바로 뒤에는 되돌릴 수 있어요"
+
+
+def how_to(line: Line | None) -> str:
+    """지금 펴진 첫 확인할 곳에서 누를 것: 그 줄에 있는 버튼의 이름만 말한다."""
+    if line is None:
+        return '맞으면 "맞아요", 다르면 "고치기"를 눌러요.'
+    if line.shape == GONE:
+        return '"넘어가기"를 눌러요.'
+    if line.shape == BLANK:
+        return f'알면 "{line.label}", 모르면 "비워 두고 넘어가기"를 눌러요.'
+    return f"""맞으면 "맞아요", 다르면 "고치기"{'나 "이 문장 빼기"' if line.cut else ''}를 눌러요."""
+
+
+def strip(ns: NextStep | None, p: Proposal, ai_off: bool = False, here: bool = False, say: str = "") -> NextStep | None:
+    """제안 상세와 구성안 화면의 띠. 홈과 목록이 쓰는 할 일은 그대로이고, 이 두 화면에서만 작은 글과 버튼을 맞춘다. `here`: 확인할 곳이 이 화면에 이미 펴져 있다 (같은 곳으로 가는 큰 버튼을 두지 않는다). `say`: 그때 무엇을 누를지 (`how_to`)."""
     if ns is None:
         return None
     left = check_progress(p.outline)
@@ -55,11 +70,11 @@ def strip(ns: NextStep | None, p: Proposal, ai_off: bool = False, here: bool = F
         return replace(ns, text=Say("구성안을 다시 만들어요.", "예전 양식이라 새 모양과 그래프가 들어가지 않아요. 직접 고친 내용과 확인 표시는 없어져요."),
                        when="예전에 만든 구성안이에요", note="", primary=again, secondary=ns.primary)
     look = None if here else replace(ns.primary, label="남은 곳 보기")
-    say = Say(f"남은 {left['left']}곳을 봐요.", '맞으면 "맞아요", 다르면 고치거나 빼요.')
+    todo = Say(f"남은 {left['left']}곳을 봐요.", say if here and say else LOOK_SAY)
     if ns.code == "check_deck":  # PPT 는 이미 나왔다: 내려받기를 막지 않는다
-        return replace(ns, text=say, when=f"확인 안 한 {left['left']}곳이 들어 있어요", hue="check", note="", primary=look)
+        return replace(ns, text=todo, when=f"확인 안 한 {left['left']}곳이 들어 있어요", hue="check", note="", primary=look)
     build = ns.secondary and replace(ns.secondary, label=f"남겨 두고 {ns.secondary.label}", confirm=ns.secondary.confirm or f"확인 안 한 {left['left']}곳이 PPT에 들어가요. 그래도 만들까요?")  # 막지 않고 누른 그때 묻는다
-    return replace(ns, text=say, when=seen_text(p.outline), note="", primary=look, secondary=build)
+    return replace(ns, text=todo, when=seen_text(p.outline), note="", primary=look, secondary=build)
 
 
 def rebuilds_outline(ns: NextStep | None) -> bool:
@@ -189,7 +204,7 @@ def still_there(slide: dict, text: str, typed: str = "") -> bool:
 def left_blank(slide: dict) -> list[str]:
     """한 장에서 비워 두고 넘어간 항목: 확인했는데 그 말이 이 장에 없는 것. 따로 저장하지 않고 지금 글로 안다."""
     checked = set(slide.get("checked") or [])
-    return [t for t in slide.get("needs_check") or [] if isinstance(t, str) and t in checked and t not in _PLAIN and slide_text.find(slide, t).kind == slide_text.MISSING]
+    return [g[0] for g in slide_text.groups(slide) if g[0] in checked and g[0] not in _PLAIN and slide_text.find(slide, g[0]).kind == slide_text.MISSING]
 
 
 # ---- 근거 없는 말 표시 ----
@@ -240,9 +255,26 @@ class Marker:
         return out + escape(text[at:])
 
 
-def noted(text: str, line: Line | None) -> bool:
-    """문장을 보일 때 원래 항목의 글도 작게 남길까: 사람이 답할 것이 적힌 글이거나, 한 항목이 여러 문장을 가리킬 때. 시스템이 붙인 말은 "근거 없음" 표시가 대신한다."""
-    return line is not None and line.shape == MATCH and line.spot.text != text and (line.spot.more or not unsupported(text) or checks.is_price_mixed(text))
+def noted(text: str, line: Line | None) -> str:
+    """굵은 글 밑에 작게 남길 원래 항목의 글 (없으면 빈 글). 문장을 보일 때는 사람이 답할 것이 적힌 글이거나 한 항목이 여러 문장을 가리킬 때: 시스템이 붙인 말은 "근거 없음" 표시가 대신한다.
+    비어 있는 것은 이름만 보이므로, 원래 글에 그 이름보다 많은 말이나 숫자가 있으면 그 글을 그대로 보인다."""
+    if line is None:
+        return ""
+    if line.shape == MATCH:
+        return text if line.spot.text != text and (line.spot.more or not unsupported(text) or checks.is_price_mixed(text)) else ""
+    if line.shape == BLANK and not asks(text):
+        said, name = slide_text.body(text), line.what
+        more = set(slide_text.words(said)) - set(slide_text.words(name)) or set(re.findall(r"\d+", said)) - set(re.findall(r"\d+", name))
+        return f'원래 글: "{said}"' if more else ""
+    return ""
+
+
+def notes(texts: list[str], line: Line | None) -> list[str]:
+    """한 줄 밑에 작게 남길 글들. 여러 항목을 한 줄로 묶었으면 그 글을 모두 보인다: 보지 않은 항목이 함께 확인되지 않게."""
+    if len(texts) < 2:
+        return [n for t in texts if (n := noted(t, line))]
+    shown = (line.spot.text, line.what) if line is not None else ()
+    return [t for t in dict.fromkeys(texts) if t not in shown]
 
 
 # ---- 방금 한 일 한 줄 ----
@@ -260,24 +292,39 @@ class Done:
 ACTS = {"fix": "고쳤어요", "cut": "뺐어요", "add": "적었어요"}
 
 
+UNDO_LATE = "그사이 구성안이 바뀌어 되돌릴 수 없어요"
+
+
+def stamp(p: Proposal) -> str:
+    """저장 시각을 주소에 넣는 꼴."""
+    return p.outline_updated_at.strftime("%Y%m%d%H%M%S%f") if p.outline_updated_at is not None else ""
+
+
 def done(p: Proposal, did: str) -> Done | None:
-    """주소의 `did` (`2.0` = 2번 장의 첫 확인할 곳까지 다 봄, `2.cut`·`2.fix`·`2.add` = 문장 하나를 빼고 고치고 적음, `3.up`·`3.down` = 옮겨 온 장)를 지금 값으로 확인해 한 줄로 만든다.
+    """주소의 `did` 를 지금 값으로 확인해 한 줄로 만든다: `2.0.<저장 시각>` = 2번 장의 첫 확인할 곳까지 다 봄, `2.cut.…`·`2.fix.…`·`2.add.…` = 문장 하나를 빼고 고치고 적음, `3.up.…`·`3.down.…` = 옮겨 온 장.
+    그 뒤에 누가 또 저장했으면(저장 시각이 다르면) 되돌리기를 두지 않고 그렇다고 말한다: 장의 차례나 글이 달라져 엉뚱한 것을 되돌린다. 받는 쪽도 폼의 `at` 으로 다시 본다.
     남은 곳이 있는 장에서 맞다고 누른 것은 그 줄에 "되돌리기" 가 있으므로 여기 오지 않는다. 지금 값과 맞지 않으면 None."""
-    raw, _, what = did.partition(".")
-    slides = (p.outline or {}).get("slides") or []
-    if not (raw.isascii() and raw.isdigit() and len(raw) <= 3) or int(raw) >= len(slides):
+    raw, _, rest = did.partition(".")
+    what, _, at = rest.partition(".")
+    slides, now = (p.outline or {}).get("slides") or [], stamp(p)
+    if not (raw.isascii() and raw.isdigit() and len(raw) <= 3) or int(raw) >= len(slides) or not (at.isascii() and at.isdigit()) or len(at) != len(now) or at > now:
+        return None
+    if what not in ("up", "down", *ACTS) and not (what.isascii() and what.isdigit() and len(what) <= 3):
         return None
     i, base = int(raw), f"/proposals/{p.id}/outline/slides/{int(raw)}"
+    if at != now:
+        return Done(i, UNDO_LATE)
+    seen = (("undo", "1"), ("at", p.outline_updated_at.isoformat()))
     if what in ("up", "down"):
-        return Done(i, f"{i + 1}번째로 옮겼어요", f"{base}/move", (("dir", "down" if what == "up" else "up"),)) if i else None
+        return Done(i, f"{i + 1}번째로 옮겼어요", f"{base}/move", (("dir", "down" if what == "up" else "up"), *seen)) if i else None
     seen_all = slide_check_state(slides[i])["level"] == "clear"
     say = f"{i + 1}장을 다 봤어요"
     if what in ACTS:
         undo = p.outline.get("slide_undo") or {}
-        if undo.get("index") != i or undo.get("act") != what or p.outline_updated_at is None:  # 그 뒤에 누가 저장했으면 되돌릴 것이 없다
+        if undo.get("index") != i or undo.get("act") != what:
             return None
-        return Done(i, ACTS[what] + (f". {say}" if seen_all else ""), f"{base}/undo", (("at", p.outline_updated_at.isoformat()),), True)
+        return Done(i, ACTS[what] + (f". {say}" if seen_all else ""), f"{base}/undo", seen, True)
     notes = [t for t in slides[i].get("needs_check") or [] if isinstance(t, str)]
-    if not notes or not seen_all or not (what.isascii() and what.isdigit() and len(what) <= 3) or int(what) >= len(notes):
+    if not notes or not seen_all or int(what) >= len(notes):
         return None
-    return Done(i, say, f"{base}/check", (("item", what), ("text", notes[int(what)]), ("done", "0")), True)
+    return Done(i, say, f"{base}/check", (("item", what), ("text", notes[int(what)]), ("done", "0"), *seen), True)

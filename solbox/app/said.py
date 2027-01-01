@@ -9,7 +9,6 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app import history, money, notices, ontology, opportunities as opps
-from app.history import UNDO_WINDOW_MINUTES
 from app.korean import josa
 from app.models import Opportunity, OpportunityFieldChange, OpportunityStageChange, User
 from app.ui import first_line, short_date
@@ -89,14 +88,23 @@ def put_back(opp: Opportunity, batch: list[OpportunityFieldChange]) -> None:
 
 
 def saved_with_win(db: Session, opp: Opportunity, user: User) -> list[OpportunityFieldChange]:
-    """방금 내가 수주로 바꾸면서 함께 적은 결재일·금액·공동 수주의 이력 줄들. 그 뒤 고쳤거나 시간이 지났으면 빈 목록.
+    """방금 내가 수주로 바꾸면서 함께 적은 결재일·금액·공동 수주의 이력 줄들. 그 뒤 고쳤으면 빈 목록 (그때는 단계도 되돌리지 않는다: `stage_kept`).
     수주를 되돌릴 때 이것도 전으로 돌린다: 남겨 두면 다음에 수주로 바꿀 때 지난번 금액이 확정 금액처럼 채워진다.
     실패로 바꾸면서 결재일을 비운 것도 같다: 되돌리면 비운 결재일이 돌아온다."""
     last = db.scalar(select(OpportunityStageChange).where(OpportunityStageChange.opportunity_id == opp.id).order_by(OpportunityStageChange.id.desc()).limit(1))
-    if last is None or last.to_stage not in (ontology.OPPORTUNITY_STAGE_WON, ontology.OPPORTUNITY_STAGE_LOST) or last.changed_by_id != user.id or datetime.now() - last.changed_at > timedelta(minutes=UNDO_WINDOW_MINUTES):
+    if last is None or last.to_stage not in (ontology.OPPORTUNITY_STAGE_WON, ontology.OPPORTUNITY_STAGE_LOST) or last.changed_by_id != user.id:
         return []
     batch = last_save(opp, user, WIN_FIELDS)
     return batch if batch and batch[0].changed_at == last.changed_at else []
+
+
+def stage_kept(db: Session, opp: Opportunity, user: User) -> bool:
+    """단계만 되돌아가고 함께 적은 값이 남거나, 그 뒤에 고친 글이 지워지는 되돌리기인가. 그러면 되돌리지 않고 알린다 (버튼도 내지 않는다)."""
+    if opps.edited_since_stage(db, opp):
+        return True
+    last = db.scalar(select(OpportunityStageChange).where(OpportunityStageChange.opportunity_id == opp.id).order_by(OpportunityStageChange.id.desc()).limit(1))
+    together = last is not None and last.to_stage in ontology.OPPORTUNITY_CLOSED_STAGES and any(ch.field in WIN_FIELDS and ch.changed_at == last.changed_at for ch in opp.field_changes)
+    return together and not saved_with_win(db, opp, user)
 
 
 def ask_undo_win(db: Session, opp: Opportunity, user: User, back_to: str, made: bool) -> str:
@@ -149,6 +157,11 @@ def _after_win(left) -> str:
     if left is None:
         return ""
     return " 계약서는 나중에 올려도 돼요." if left.code == "contract" else f" 다음은 {left.label}예요." if left.label.endswith("기") else ""
+
+
+def _amount_waits(opp: Opportunity, left) -> str:
+    """결재일을 비워 채워 둔 예상 금액을 저장하지 않았으면 그렇다고 (`opportunities.parse_win_date`)."""
+    return " 수주 금액은 아직 비어 있고, 결재일을 적을 때 함께 저장해요." if left is not None and left.code == "date" and opp.won_amount is None and opp.amount is not None else ""
 
 
 def _other_year(opp: Opportunity, today: date) -> str:
@@ -208,7 +221,7 @@ def for_opportunity(request, db: Session, user: User, opp: Opportunity, ns, win_
     elif (kind == "opportunity_stage" and value == ontology.OPPORTUNITY_STAGE_WON) or code == "won_converted" or kind == "opp_win" and value.partition("-")[0] in ("won", "project"):
         left = next((t for t in win_tasks if not t.done), None)
         made = code == "won_converted" or value.startswith("project")
-        text = "수주를 축하해요!" + (" 프로젝트도 만들었어요." if made else "") + " 수주는 저장됐어요." + _other_year(opp, today) + _after_win(left) + (notices.WIN_GUESS if value.endswith("-guess") else "")
+        text = "수주를 축하해요!" + (" 프로젝트도 만들었어요." if made else "") + " 수주는 저장됐어요." + _other_year(opp, today) + _after_win(left) + _amount_waits(opp, left) + (notices.WIN_GUESS if value.endswith("-guess") else "")
     elif kind in ("opportunity_stage", "opportunity_stage_open") and opp.stage in ontology.OPPORTUNITY_OPEN_STAGES:
         text = flash["text"] + _next(opp, ns)
     elif kind in ("opp_win_saved", "opp_win"):
@@ -229,7 +242,7 @@ def for_opportunity(request, db: Session, user: User, opp: Opportunity, ns, win_
         text = _moved_first(db, user, last)
     out: dict = {"flash": {**flash, "tone": tone, "text": text}} if text else {}
     back_to = request.query_params.get("prev", "")
-    change = opps.undo_from(db, opp, back_to, user.id) if back_to in ontology.OPPORTUNITY_STAGES and back_to != opp.stage else None
+    change = opps.undo_from(db, opp, back_to, user.id) if back_to in ontology.OPPORTUNITY_STAGES and back_to != opp.stage and not stage_kept(db, opp, user) else None
     if change is not None:
         out["stage_undo"] = {"stage": back_to, "change": change}
     if change is not None and (ask := ask_undo(db, opp, user, back_to, made=code == "won_converted" or value.startswith("project"))):

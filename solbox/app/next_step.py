@@ -192,7 +192,7 @@ def _proposal(p: Proposal, opportunity, job_status: str | None, decks_dir: Path,
     left, stale, old = checks["left"], bool(p.deck_name) and deck_is_stale(p), bool(p.deck_name) and deck_is_old(p, decks_dir)
     build = Action("PPT 다시 만들기" if p.deck_name else "PPT 만들기", f"{url}#deck", post=f"{url}/deck", confirm=confirm)
     download = Action("고객용 PPT 내려받기", f"{url}/deck")
-    if left:  # 확인하다 만 곳부터 이어서 본다. 확인할 때마다 구성안이 바뀐 것이 되므로 다시 만들기보다 먼저다. 만들기와 내려받기는 막지 않는다 (보조 버튼)
+    if left:  # 확인하다 만 곳부터 이어서 본다. 확인하다 글을 고칠 수 있으므로 다시 만들기보다 먼저다. 만들기와 내려받기는 막지 않는다 (보조 버튼)
         ready = bool(p.deck_name) and not stale and not old
         text = Say(f"보내기 전에 {left}곳을 확인해요.", "확인하지 않은 말이 PPT에 들어 있어요.") if ready else Say(f"확인할 곳 {left}곳을 봐요.", f"다 보면 PPT를 {'다시 ' if p.deck_name else ''}만들어요. 지금 만들면 확인하지 않은 말이 들어갈 수 있어요.")
         when = "PPT가 나왔어요" if ready else f"{len(p.outline['slides'])}장 가운데 {len(open_check_slides(p.outline))}장이 남았어요"
@@ -289,6 +289,7 @@ def _flow_action(o: Opportunity, proposals: list[Proposal]) -> tuple[str, str, s
 
 WHEN = {  # 보조 버튼이 단계를 바꾸는 일이면 언제 누르는지 작은 글로 알린다
     "to_proposing": "제안서를 고객에게 전했으면 제안 중으로 바꿔요.", "proposal_done": "조건을 맞추기 시작했으면 협상으로 바꿔요.", "negotiating": "결과가 나왔으면 수주로 바꿔요."}
+FINISH_AND_NEXT = "끝내고 다음 할 일 적기"  # 누르면 다음 할 일 칸이 펴진다. 바로 끝나는 활동 기록의 할 일은 "끝냈어요" (같은 이름이면 무엇이 일어날지 모른다, 2027-01-01)
 TASK_SHOWN = 40  # 띠에 보이는 할 일의 글자 수
 
 
@@ -314,7 +315,7 @@ def _opportunity(o: Opportunity, proposals: list[Proposal], tasks: list[WinTask]
     if o.stage not in ontology.OPPORTUNITY_OPEN_STAGES:
         return step("closed", Say("지금은 멈춘 건이에요.", "다시 하려면 아래에서 단계를 골라요."), "진행하지 않음")
     write = Action("할 일 적기", f"{url}?do=next#next-step", form="next")
-    finished = Action("끝냈어요", f"{url}?do=done#next-step", form="done")
+    finished = Action(FINISH_AND_NEXT, f"{url}?do=done#next-step", form="done")
     code, text, short, action = _flow_action(o, proposals)
     if o.next_step:
         task = ui.first_line(o.next_step, TASK_SHOWN) or o.next_step
@@ -748,6 +749,9 @@ def for_intake(db: Session, intake: Intake, archived: bool, can_transcribe: bool
     return None
 
 
+PROJECT_OVER = {"완료": Say("끝난 프로젝트예요.", "더 할 일은 없어요."), "중단": Say("멈춘 프로젝트예요.", "다시 하려면 \"고치기\"에서 상태를 바꿔요.")}
+
+
 def for_projects(db: Session, user: User, rows: Iterable[Project]) -> dict[int, NextStep]:
     """프로젝트: 이 프로젝트로 바꾼 수주의 마무리(결재일·계약서·금액)가 남았으면 그 일부터, 아니면 활동 기록.
     수주로 바꾸면 바로 이 화면이 열리므로 여기서 안내가 끊기지 않게 한다. 볼 수 없는 영업기회는 없는 것과 같다. 프로젝트에 이은 계약도 계약서로 본다."""
@@ -770,6 +774,8 @@ def for_projects(db: Session, user: User, rows: Iterable[Project]) -> dict[int, 
         if p.id in left:
             t, when = left[p.id]
             out[p.id] = NextStep("won_left", t.say, t.label, url, replace(t.action, form=""), log, when=when)
+        elif p.status in PROJECT_OVER:  # 끝났거나 멈춘 것에 일을 더 시키지 않는다 (여섯 번째 채점 2027-01-01). 더 적을 것이 있으면 아래 활동 기록에서 쓴다
+            out[p.id] = NextStep("closed", PROJECT_OVER[p.status], p.status, url, when=" · ".join(filter(None, (p.status, p.period))))
         else:
             out[p.id] = NextStep("log", "진행한 일을 적어요.", "활동 기록 쓰기", url, log, Action("제안 만들기", f"/proposals/new?customer_id={p.customer_id}&project_id={p.id}"), when=" · ".join(filter(None, (ontology.PROJECT_STATUSES.get(p.status or "", ""), p.period))))
     return out

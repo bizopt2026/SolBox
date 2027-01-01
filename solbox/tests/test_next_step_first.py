@@ -9,7 +9,7 @@ from html import unescape
 import pytest
 
 from app.models import Contract, OpportunityInsight, Project
-from app.opportunities import WON_GUESS
+from app.opportunities import WON_GUESS, WON_GUESS_WAITS
 from tests.conftest import nloc
 from tests.test_next_step_screens import _blue, _fields, _opp, _strip, _text, world  # noqa: F401  (world 는 고정 장치)
 
@@ -77,7 +77,7 @@ def test_win_page_starts_with_the_expected_amount_and_says_so(db, world):
     me, url = world["me"], f"/opportunities/{o.id}"
     page = me.get(f"{url}/close?to=won").text
     f = _fields(page, f"{url}/close")
-    assert f["won_amount"] == ["3.5억"] and WON_GUESS in page and "왜 이겼나요?" in page and len(_blue(page)) == 1
+    assert f["won_amount"] == ["3.5억"] and f"{WON_GUESS} {WON_GUESS_WAITS}" in page and "왜 이겼나요?" in page and len(_blue(page)) == 1
     form = page[page.index(f'action="{url}/close"'):]
     assert form.index('name="won_approved_on"') < form.index('name="won_amount"') < form.index('name="joint_win"') < form.index('name="project_name"')  # 결재일 → 금액 → 공동 수주 → 프로젝트 (모양 규칙 7-10 나)
     assert 'id="more"' not in form and 'name="note"' not in form  # 메모는 영업기회 "고치기"에서

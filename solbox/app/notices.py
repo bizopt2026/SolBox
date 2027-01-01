@@ -53,6 +53,7 @@ WON_SAVED_PROJECT = WON_SAVED.replace("저장됐어요. ", "저장됐어요. 프
 NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     # 만들기·고치기·지우기
     "created": ("ok", "만들었어요."),
+    "stage_kept": ("warn", "되돌리지 않았어요. 단계를 바꾼 뒤에 메모나 결재일, 금액이 바뀌었어요. 그래도 바꾸려면 단계를 직접 골라 주세요."),
     "stage_moved": ("warn", "그 사이 단계가 바뀌어 옮기지 않았어요. 지금 단계를 보고 다시 골라 주세요."),
     "thingz_disconnected": ("ok", "띵즈 연결을 끊었어요. 띵즈가 더는 메모를 보낼 수 없어요."),
     # 사업기획 (2026-11-27)
@@ -141,6 +142,7 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "contract_version_gone": ("warn", "그 계약서를 찾지 못했어요. 화면을 새로 고쳐 주세요."),
     "ai_bulk_none": ("warn", "반영할 제안을 골라 주세요."),
     "memo_unskipped": ("ok", "'남길 메모'로 되돌렸어요."),
+    "memo_unskip_none": ("warn", "되돌린 메모가 없어요. 메모를 고른 뒤 눌러 주세요."),
     "memo_skip_none": ("warn", "옮긴 메모가 없어요. 정리 중이거나 이미 기록한 메모는 옮길 수 없어요."),
     "memo_again": ("warn", "이미 정리 중이거나 기록한 메모예요. 새로 만들지 않았어요."),
     "review_already": ("ok", "이미 확인한 회의록이에요."),
@@ -208,6 +210,7 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "fu_bulk_none": ("warn", "고른 것 가운데 남은 할 일이 없어요. 줄 앞의 칸을 고른 뒤 눌러 주세요."),
     "fu_mine_all": ("ok", "할 일을 내 담당으로 받았어요."),
     "fu_unmine": ("ok", "되돌렸어요. 담당이 처음대로 돌아왔어요."),
+    "fu_unmine_none": ("warn", "되돌리지 않았어요. 그사이 담당이 바뀌었거나, 끝났거나, 되돌릴 수 있는 때가 지났어요. 담당을 확인해 주세요."),
     "fu_mine_none": ("warn", "받을 할 일이 없어요. 이미 담당이 정해졌을 수 있어요."),
     "busy": ("warn", "이미 AI 작업이 진행 중이에요."),
     # AI 동료 칸 (AI 코워크 ②)
@@ -279,7 +282,9 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "candidate_registered": ("ok", "자료로 담았어요. '리서치 자료'에 있어요."),
     "candidate_joined": ("ok", "이 자료에 묶었어요. 나온 조사가 하나 늘었어요."),
     "candidate_unpicked": ("ok", "되돌렸어요. 담기 전으로 돌아왔어요."),
-    "candidate_unpick_kept": ("warn", "그 사이 메모나 연결이 생겨 되돌리지 않았어요. 자료는 그대로 있어요."),
+    "candidate_unpick_kept": ("warn", "되돌리지 않았어요. 그사이 누가 고쳤거나 메모나 연결이 생겼어요. 자료는 그대로 있어요."),
+    "link_undo_gone": ("warn", "되돌리지 않았어요. 그사이 빠졌거나 다른 사람이 다시 골랐어요. 지금 연결을 확인해 주세요."),
+    "candidate_shelf_kept": ("warn", "되돌리지 않았어요. 그사이 다른 사람이 이 자료를 고쳤어요. 지금 상태를 확인해 주세요."),
     "candidate_shelved": ("ok", "보관했어요. '보관'에서 다시 꺼낼 수 있어요."),
     "candidate_unshelved": ("ok", "보관한 자료를 다시 꺼냈어요."),
     "already_registered": ("warn", "이미 담은 자료예요."),
@@ -406,6 +411,12 @@ def _taken_part_notice(value: str) -> Notice | None:
     return Notice("warn", "그 사이 다른 사람이 받았어요." if missed == 1 else f"{missed}건 모두 그 사이 다른 사람이 받았어요.")
 
 
+def _unmine_part_notice(value: str) -> Notice | None:
+    """`<되돌린 수>.<그대로 둔 수>`: 여러 건을 되돌릴 때 못 되돌린 줄이 있으면 몇 건인지 말한다 (2027-01-01)."""
+    n = _numbers(value, 2)
+    return Notice("warn", f"할 일 {n[0]}건은 처음 담당으로 되돌렸어요. {n[1]}건은 그사이 바뀌었거나 끝나서 그대로 두었어요.") if n and all(n) else None
+
+
 def _bulk_notice(value: str) -> Notice | None:
     """`<반영 수>.<건너뛴 수>` → "고른 제안 3건을 반영했어요. 1건은 그 사이 바뀌었거나 이미 처리돼 건너뛰었어요." (AI 제안함 "고른 n건 반영", 클릭 줄이기 2026-12-21)"""
     parts = value.split(".")
@@ -450,6 +461,14 @@ def _memo_batch_notice(value: str) -> Notice | None:
     if unseen:
         parts.append(f"짧은 메모 {unseen}건은 아직 저장하지 않았어요. 짧은 메모는 내용 그대로 팀이 봐요. 다시 보고 눌러 주세요.")
     return Notice("warn" if unlinked or off or unseen else "ok", " ".join(parts)) if parts else None
+
+
+def _memo_kept_notice(value: str) -> Notice | None:
+    """`<잇지 못한 고객 이름>` → "원문만 보관"을 누른 뒤: 누가 무엇을 보는지 함께 말한다 (2027-01-01)."""
+    n = _numbers(value, 1)
+    if n is None:
+        return None
+    return Notice("warn" if n[0] else "ok", "원문만 보관했어요. 원문은 나만 볼 수 있어요. 팀에게는 제목, 고객, 날짜만 보여요." + (" 적은 고객은 등록된 고객이 아니라 잇지 않았어요." if n[0] else ""))
 
 
 def _memo_skipped_notice(value: str) -> Notice | None:
@@ -502,6 +521,7 @@ PARAM_NOTICES: dict[str, Callable[[str], Notice | None]] = {
     "ai_bulk": _bulk_notice,
     "bm_idea_held": _idea_held_notice,
     "memo_batch": _memo_batch_notice,
+    "memo_kept": _memo_kept_notice,
     "memo_skipped": _memo_skipped_notice,
     "review_done": _review_done_notice,
     "stage": _stage_notice("stage"),
@@ -509,6 +529,7 @@ PARAM_NOTICES: dict[str, Callable[[str], Notice | None]] = {
     "fu_undone": lambda v: Notice("ok", {"open": "되돌렸어요. 다시 남은 할 일이에요.", "done": "되돌렸어요. 다시 끝낸 일이에요."}[v]) if v in ("open", "done") else None,  # 7차 F14
     "fu_mine_n": _fu_mine_notice,
     "fu_mine_part": _taken_part_notice,
+    "fu_unmine_part": _unmine_part_notice,
     "direction_linked": lambda v: Notice("ok", f"방향을 골랐어요. 이 방향의 솔루션 {int(v)}개를 이어진 영업기회의 검토 솔루션에 더했어요.") if v.isascii() and v.isdecimal() and 0 < len(v) <= 4 and int(v) else None,
     "feasibility_counted": lambda v: Notice("ok", f"사업성 검토 완료일을 적었어요. {int(v)}년 제안 실적에 들어갔어요.") if _year(v) else None,
     "feasibility_late": lambda v: Notice("warn", f"사업성 검토 완료일을 적었어요. {int(v)}년 목표의 기한이 지난 날짜라 실적에는 들어가지 않아요.") if _year(v) else None,

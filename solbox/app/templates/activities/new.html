@@ -5,7 +5,7 @@
 {% set aig = ai_gate() %}
 {% set off = aig and aig.blocked %}{% set fixed = chips | selectattr("param", "equalto", "customer_id") | first if customer_fixed else none %}
 {{ page_header("활동 기록 쓰기", crumbs=ui.crumbs("activity", last="쓰기")) }}
-{% if not off %}{% call ai_note(aig, down='"그대로 저장"으로도 기록을 남길 수 있어요.') %}"그대로 저장"으로 기록은 그대로 남아요.{% endcall %}{% endif %}{# AI가 꺼진 날은 글 칸이 첫 화면에 오도록 안내를 폼 안 한 줄로만 #}
+{% if not off %}{% call ai_note(aig, down='"정리하지 않고 저장"으로도 기록을 남길 수 있어요.') %}"정리하지 않고 저장"으로 기록은 그대로 남아요.{% endcall %}{% endif %}{# AI가 꺼진 날은 글 칸이 첫 화면에 오도록 안내를 폼 안 한 줄로만 #}
 {{ form_error(error) }}
 <form method="post" action="/activities/raw" enctype="multipart/form-data" class="form-page ask memo-form">
   {{ form_token() }}
@@ -36,10 +36,10 @@
   {{ ai_off_line(aig, "AI로 정리") }}
   <div class="row savebar go">
     <p class="after-save">{{ "글 그대로 저장하고 기록 화면이 열려요." if off else "AI가 요약과 할 일을 뽑아 보여 드려요. 저장은 다음 화면에서 해요." }}</p>
-    {% if off %}<button type="submit" class="primary">그대로 저장</button>
+    {% if off %}<button type="submit" class="primary">정리하지 않고 저장</button>
     <button type="submit" formaction="/activities/draft"{{ ai_attrs(aig) }}>AI로 정리하기</button>
     {% else %}<button type="submit" formaction="/activities/draft" class="primary">AI로 정리하기</button>
-    <button type="submit">그대로 저장</button>{% endif %}
+    <button type="submit" class="linklike">정리하지 않고 저장</button>{% endif %}{# 파란 버튼과 견주지 않게 글자 링크로 작게 (처음 쓰는 사람 시험 2027-01-01: 셋 다 둘 사이에서 망설였다) #}
     <a class="button ghost" href="/activities">그만두기</a>
   </div>
 </form>

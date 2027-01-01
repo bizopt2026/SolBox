@@ -206,11 +206,11 @@ def test_chips_of_nothing_are_not_drawn_and_old_address_still_works(world, db):
 
 
 def test_home_win_step_opens_the_list_ready_to_pick(world):
-    """홈의 "수주 적기": 위에 "수주한 건을 고르세요", 줄마다 "수주로 바꾸기". 끝난 건에는 없고, 그냥 연 목록에는 나오지 않는다."""
+    """홈 처음 안내의 "수주로 바꾸기": 위에 "수주한 건을 고르세요", 줄마다 "수주로 바꾸기". 끝난 건에는 없고, 그냥 연 목록에는 나오지 않는다."""
     from app.routers.home import GUIDE_STEPS
 
     kim = world["kim"]
-    url = next(href for name, _, href in GUIDE_STEPS if name == "수주 적기")
+    url = next(href for name, _, href in GUIDE_STEPS if name == "수주로 바꾸기")
     page = kim.get(url).text
     assert "수주한 건을 고르세요" in page and "여러 개 고르기" not in page and "할 일 적기" not in page
     ids = set(re.findall(r'href="/opportunities/(\d+)/close\?to=won"', page))

@@ -132,7 +132,7 @@ def list_follow_ups(
     base = [(k, v) for k, v in rest]
     tabs = [ui.SegTab(code, label, counts[code], "/follow-ups?" + urlencode([("view", code)] + base), code == view, keep=code in ("mine", "team", "done"))
             for code, label in views if code != "all" or view == "all" or counts["all"] > counts.get("team", counts["mine"])]  # "전체" 는 우리 팀 밖의 것이 더 있을 때만
-    return render(request, "follow_ups/list.html", taken_undo=fu_lib.taken_undo(request), pg=pg, groups=groups, tabs=tabs, q=q, view=view, chips=chips, filtered=bool(chips) or bool(q), today=now,
+    return render(request, "follow_ups/list.html", taken_undo=fu_lib.taken_undo(request, db, user), pg=pg, groups=groups, tabs=tabs, q=q, view=view, chips=chips, filtered=bool(chips) or bool(q), today=now,
                   counts=counts, summary=_summary(view, total, late_n, oldest, now_n, now), first_id=items[0]["id"] if items and view == "mine" else None, toggled=toggled if just is None else None)
 
 

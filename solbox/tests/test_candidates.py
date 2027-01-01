@@ -194,6 +194,22 @@ def test_moving_keeps_every_link_file_and_chat_and_undo_restores(admin_client, d
     assert names(db) == {"직접 만든 것"}
 
 
+def test_undoing_the_move_leaves_one_a_colleague_already_put_back(admin_client, db):
+    """모두 되돌리기는 지금도 자료인 것만 되돌린다: 그사이 동료가 하나를 먼저 되돌려 고친 것은 그대로다."""
+    linked_world(db)
+    admin_client.post("/research/candidates/move")
+    db.expire_all()
+    first, *rest = candidates.listing(db)
+    assert candidates.undo_one(db, first.id, None)
+    first.name = "동료가 고친 이름"
+    db.commit()
+    was = first.updated_at
+    admin_client.post("/research/candidates/move/undo")
+    db.expire_all()
+    assert first.name == "동료가 고친 이름" and first.updated_at == was
+    assert all(s.candidate_since is None for s in rest) and not candidates.undoable(db)
+
+
 def test_a_failure_while_moving_changes_nothing(app, db, settings, monkeypatch):
     linked_world(db)
     before = snapshot(settings)

@@ -449,7 +449,7 @@ NEW_DUE_REQUIRED = FieldError("새 날짜를 적어 주세요.", "next_step_due"
 
 
 def parse_next_step(next_step: str, next_step_due: str, may_clear: bool = False, need_due: bool = False) -> tuple[dict, str | None]:
-    """띠의 두 칸(할 일, 날짜). 할 일은 꼭 적는다. `may_clear`("끝냈어요" 폼)면 비운 채 저장할 수 있고 날짜도 함께 비운다 (날짜만 남지 않게).
+    """띠의 두 칸(할 일, 날짜). 할 일은 꼭 적는다. `may_clear`("끝내고 다음 할 일 적기" 폼)면 비운 채 저장할 수 있고 날짜도 함께 비운다 (날짜만 남지 않게).
     `need_due`("날짜 바꾸기" 폼)면 날짜가 비었을 때 저장하지 않고 다시 묻는다."""
     values: dict = {"next_step": " ".join((next_step or "").split())}
     if not values["next_step"] and may_clear:
@@ -518,6 +518,7 @@ def is_guess(opp: Opportunity, won_amount: str) -> bool:
 
 
 WON_GUESS = "지금은 예상 금액이에요. 결재된 금액으로 고쳐 주세요."
+WON_GUESS_WAITS = "결재일을 적으면 이 금액도 함께 저장해요."  # 결재일이 비어 있으면 채워 둔 예상 금액은 저장하지 않는다 (`parse_win_date`): 그 칸 바로 아래에서 말한다
 
 
 def won_amount_first(opp: Opportunity) -> dict:
@@ -581,6 +582,17 @@ def undo_from(db: Session, opp: Opportunity, prev: str, user_id) -> int | None:
     return last.id if last is not None and user_id is not None and (last.from_stage, last.to_stage, last.changed_by_id) == (prev, opp.stage, user_id) else None
 
 
+def edited_since_stage(db: Session, opp: Opportunity) -> bool:
+    """마지막으로 단계를 바꾼 뒤에 까닭·메모나 수주 확정 칸(결재일·금액·공동 수주)이 바뀌었나.
+    단계를 되돌리면 이 글은 지워지거나 옛 값으로 바뀌므로, 그 뒤에 누가 고쳤으면 되돌리지 않는다 (2027-01-01)."""
+    last = db.scalar(select(OpportunityStageChange.changed_at).where(OpportunityStageChange.opportunity_id == opp.id).order_by(OpportunityStageChange.id.desc()).limit(1))
+    if last is None:
+        return False
+    return db.scalar(select(OpportunityFieldChange.id).where(
+        OpportunityFieldChange.opportunity_id == opp.id, OpportunityFieldChange.field.in_(("close_reason", *WIN_SMALL_FIELDS)), OpportunityFieldChange.changed_at > last).limit(1)) is not None or \
+        db.scalar(select(TextChange.id).where(TextChange.target_type == "opportunity", TextChange.target_id == opp.id, TextChange.field == "close_note", TextChange.changed_at > last).limit(1)) is not None
+
+
 def just_left(db: Session, opp: Opportunity, stage: str, user_id, any_time: bool = False) -> tuple[str, str] | None:
     """방금 내가 `stage`(수주·실패)에서 옮긴 건이면 그때의 (사유, 메모), 아니면 None. 되돌리기가 사유 화면을 다시 거치지 않고 옛 글을 살린다.
     단계를 옮긴 그 저장에서 비워지거나 바뀐 값을 칸 이력과 글 이력의 옛 값으로 읽는다. 바뀐 줄이 없으면 그때도 지금 값이었다.
@@ -614,7 +626,7 @@ def bulk_key(db: Session, rows: list[Opportunity], user_id) -> str:
 
 def bulk_moves(db: Session, user: User, key: str) -> list[tuple[int, str, Opportunity | None]]:
     """그 묶음에서 내가 옮긴 것들: (영업기회 번호, 떠난 단계, 지금 되돌릴 수 있으면 그 영업기회).
-    그 뒤 단계가 다시 바뀌었거나 이제 내가 볼 수 없는 건은 셋째가 None 이다."""
+    그 뒤 단계가 다시 바뀌었거나 까닭·결재일·금액을 고쳤거나 이제 내가 볼 수 없는 건은 셋째가 None 이다."""
     if not (key.isascii() and key.isdecimal() and len(key) == 20):
         return []
     try:
@@ -625,7 +637,7 @@ def bulk_moves(db: Session, user: User, key: str) -> list[tuple[int, str, Opport
         OpportunityStageChange.changed_at == at, OpportunityStageChange.changed_by_id == user.id, OpportunityStageChange.from_stage != "")
         .order_by(OpportunityStageChange.id)).all()
     seen = {o.id: o for o in visibility.visible_rows(db, user, db.scalars(select(Opportunity).where(Opportunity.id.in_([i for i, _ in moves]))))} if moves else {}
-    return [(i, was, seen[i] if i in seen and undo_from(db, seen[i], was, user.id) is not None else None) for i, was in moves]
+    return [(i, was, seen[i] if i in seen and undo_from(db, seen[i], was, user.id) is not None and not edited_since_stage(db, seen[i]) else None) for i, was in moves]
 
 
 def close_reason_label(opp: Opportunity) -> str:
@@ -734,7 +746,7 @@ def stale_badges(opp, today, last_touch) -> list[tuple[str, str]]:
 
 
 # 멈춘 사유마다 고칠 곳 (홈 "챙길 영업기회"의 줄 끝 링크, 홈 비평 2026-12-04 F16)
-STALE_FIX = {"overdue": ("끝냈어요", "/opportunities/{id}?do=done#next-step"),  # 상세의 띠에서 그 폼이 펴진다. 날짜만 미루는 "날짜 바꾸기"도 그 안에 있다
+STALE_FIX = {"overdue": ("끝내고 다음 할 일 적기", "/opportunities/{id}?do=done#next-step"),  # 상세의 띠에서 그 폼이 펴진다. 날짜만 미루는 "날짜 바꾸기"도 그 안에 있다
              "no_next": ("할 일 적기", "/opportunities/{id}?do=next#next-step"),
              "close_past": ("결정될 날 바꾸기", "/opportunities/{id}/edit#f-expected_close"),
              "quiet": ("활동 기록 쓰기", "/activities/new?opportunity_id={id}")}

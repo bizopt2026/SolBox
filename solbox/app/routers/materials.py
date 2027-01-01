@@ -45,8 +45,10 @@ def add(target_type: str, target_id: int, material_ids: list[int] = Form([]), ba
 
 
 @router.post("/{target_type}/{target_id}/remove")
-def remove(target_type: str, target_id: int, material_id: int = Form(...), back: str = Form(""), user: User = Depends(require_user), db: Session = Depends(get_db)):
+def remove(target_type: str, target_id: int, material_id: int = Form(...), back: str = Form(""), undo: str = Form(""), user: User = Depends(require_user), db: Session = Depends(get_db)):
     _target(db, user, target_type, target_id)
+    if undo and not materials.attached_by(db, target_type, target_id, material_id, user):  # 그 사이 다른 사람이 빼거나 다시 붙였다
+        return notices.redirect(_back(target_type, target_id, material_id, back), "link_undo_gone")
     done = materials.remove(db, target_type, target_id, material_id)
     db.commit()
     return notices.redirect(_back(target_type, target_id, material_id if done else None, back), "material_removed" if done else "material_attach_none")

@@ -40,13 +40,13 @@ def test_writing_asks_for_one_thing(world, worker_on):
     form = _form(page)
     assert _shown(form) == ["raw_text"] and form.count('<span class="req">') == 1
     assert _known(form) == {"customer_id": "목록에 없으면 비워 두세요. AI가 메모에서 찾아요"}
-    assert form.count('class="primary"') == 1 and ">AI로 정리하기</button>" in form and ">그대로 저장</button>" in form
+    assert form.count('class="primary"') == 1 and ">AI로 정리하기</button>" in form and '<button type="submit" class="linklike">정리하지 않고 저장</button>' in form
     assert "AI가 요약과 할 일을 뽑아 보여 드려요. 저장은 다음 화면에서 해요." in form
 
 
 def test_writing_asks_for_the_customer_when_ai_is_off(world):
     form = _form(world["me"].get("/activities/new").text)
-    assert _shown(form) == ["raw_text", "customer_id"] and re.search(r'class="primary">그대로 저장</button>', form)
+    assert _shown(form) == ["raw_text", "customer_id"] and re.search(r'class="primary">정리하지 않고 저장</button>', form)
     assert "찾아요" not in form and "글 그대로 저장하고 기록 화면이 열려요." in form
 
 

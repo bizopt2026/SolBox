@@ -43,9 +43,9 @@ def _insight(db, o, verified=False):
 # ---- 지금 할 일 ----
 
 @pytest.mark.parametrize("kw,deck,when,big,labels", [
-    ({"next_step": "견적 보내기", "next_step_due": T - timedelta(days=3)}, "deck", "3일 지났어요", "견적 보내기", ["끝냈어요", "날짜 바꾸기"]),
-    ({"next_step": "견적 보내기", "next_step_due": T + timedelta(days=4)}, "deck", "다음 할 일 · 1월 8일까지", "견적 보내기", ["끝냈어요", "수주로 바꾸기"]),
-    ({"next_step": "견적 보내기"}, "deck", "다음 할 일", "견적 보내기", ["끝냈어요", "수주로 바꾸기"]),
+    ({"next_step": "견적 보내기", "next_step_due": T - timedelta(days=3)}, "deck", "3일 지났어요", "견적 보내기", ["끝내고 다음 할 일 적기", "날짜 바꾸기"]),
+    ({"next_step": "견적 보내기", "next_step_due": T + timedelta(days=4)}, "deck", "다음 할 일 · 1월 8일까지", "견적 보내기", ["끝내고 다음 할 일 적기", "수주로 바꾸기"]),
+    ({"next_step": "견적 보내기"}, "deck", "다음 할 일", "견적 보내기", ["끝내고 다음 할 일 적기", "수주로 바꾸기"]),
     ({"stage": "proposing"}, "outlined", "제안 중", "만들던 제안을 이어서 써요", ["제안 이어 하기", "할 일 적기"]),
     ({"expected_close": T + timedelta(days=25)}, "deck", "협상 중 · 결정될 날까지 25일", "결과가 나왔나요?", ["수주로 바꾸기", "할 일 적기"]),
     ({"expected_close": T - timedelta(days=3)}, "deck", "결정될 날이 3일 지났어요", "결과가 나왔나요?", ["수주로 바꾸기", "실패로 바꾸기"]),

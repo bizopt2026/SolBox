@@ -115,13 +115,11 @@ def test_undo_brings_back_the_reason_of_a_closed_one(world, db):  # noqa: F811
     _, key = _said(me.get(_bulk(me, [a], "hold")).text)
     at = datetime.strptime(key, "%Y%m%d%H%M%S%f")
     old = at - timedelta(minutes=30)
-    for o in db.query(OpportunityStageChange).filter_by(changed_at=at):
-        o.changed_at = old
     from app.models import OpportunityFieldChange, TextChange
 
-    for model in (OpportunityFieldChange, TextChange):
-        for ch in db.query(model).filter_by(changed_at=at):
-            ch.changed_at = old
+    for model in (OpportunityStageChange, OpportunityFieldChange, TextChange):  # 이력 모두를 30분 전으로 (차례는 그대로)
+        for ch in db.query(model):
+            ch.changed_at -= timedelta(minutes=30)
     db.commit()
     me.post(URL, data={"undo": old.strftime("%Y%m%d%H%M%S%f")})
     assert _stages(db, a) == ["lost"] and (a.close_reason, a.close_note) == ("price", "예산이 줄었어요")
@@ -155,3 +153,14 @@ def test_search_result_is_said_only_when_words_were_searched(world, db):  # noqa
     _opp(db, world, name="가상 주차장", stage="discovery")
     count = lambda url: re.search(r'<span class="count">([^<]*)</span>', me.get(url).text)[1]  # noqa: E731
     assert count("/opportunities?stage=discovery") == "1건" and count("/opportunities?q=주차장") == "검색 결과 1건"
+
+
+def test_undo_keeps_one_whose_win_was_edited_after(world, db):  # noqa: F811
+    """한꺼번에 바꾼 뒤 누가 결재일이나 금액을 고친 건은 그대로 둔다 (한 건의 되돌리기와 같다)."""
+    me, a, b = world["me"], _opp(db, world, name="가 건", stage="discovery"), _opp(db, world, name="나 건", stage="discovery")
+    _, key = _said(me.get(_bulk(me, [a, b], "proposing")).text)
+    a = db.get(Opportunity, a.id)
+    a.won_amount = 120_000_000
+    db.commit()
+    page = me.get(me.post(URL, data={"undo": key}, follow_redirects=False).headers["location"]).text
+    assert _stages(db, a, b) == ["proposing", "discovery"] and "1건은 그 사이 바뀌어 그대로 뒀어요" in _said(page)[0]

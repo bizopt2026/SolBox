@@ -314,7 +314,8 @@ def test_keep_original_only_never_reaches_ai_or_team(app, user_client, db, setti
     others = _team_world(app, db)
     m = _memo(db, notes=notes)
     assert f'name="keep" value="{m.id}"' in user_client.get("/memos").text
-    user_client.post("/memos/record", data={"keep": str(m.id), f"customer_{m.id}": "가나시청"})
+    r = user_client.post("/memos/record", data={"keep": str(m.id), f"customer_{m.id}": "가나시청"}, follow_redirects=False)
+    assert nloc(r) == "/memos?notice=memo_kept.0" and "원문은 나만 볼 수 있어요" in user_client.get(r.headers["location"]).text
     db.expire_all()
     a = db.get(Activity, m.activity_id)
     assert a.review_state == "kept" and a.raw_text == a.summary_md == "" and [x.id for x in a.customers] == [c.id]
@@ -588,6 +589,22 @@ def test_skip_survives_resend_and_can_be_undone(app, user_client, db):
     user_client.post("/memos/unskip", data={"pick": [str(m.id)]})
     db.expire_all()
     assert m.skipped_at is None and f'value="{m.id}"' in user_client.get("/memos").text
+
+
+def test_undoing_several_brings_back_only_mine_that_are_still_skipped(app, user_client, db):
+    """여러 개를 옮겼다가 되돌리면 모두 옮기기 전(빈 값)으로 돌아온다. 아무것도 고르지 않았거나 남의 메모면 바꾸지 않고 말한다."""
+    one, two = _memo(db), _memo(db, sid="b", title="[회의] 가상 메모 둘")
+    user_client.post("/memos/skip", data={"pick": [str(one.id), str(two.id)]})
+    db.expire_all()
+    assert one.skipped_at is not None and two.skipped_at is not None
+    for data in ({}, {"pick": ["999999"]}):
+        r = user_client.post("/memos/unskip", data=data, follow_redirects=False)
+        assert nloc(r).endswith("notice=memo_unskip_none")
+    db.expire_all()
+    assert one.skipped_at is not None and two.skipped_at is not None
+    user_client.post("/memos/unskip", data={"pick": [str(one.id), str(two.id)]})
+    db.expire_all()
+    assert one.skipped_at is None and two.skipped_at is None
 
 
 def test_skip_is_refused_while_processing_and_after_recording(app, user_client, db, settings, fake_claude):

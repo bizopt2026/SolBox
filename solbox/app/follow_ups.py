@@ -2,8 +2,10 @@
 from __future__ import annotations
 
 import re
+import threading
 from datetime import date
 from typing import Sequence
+from weakref import WeakKeyDictionary
 
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
@@ -31,6 +33,7 @@ def status_condition(status: str, today: date):
 
 NOTICE_PARAM = "fu_toggled"  # 방금 완료 표시를 바꾼 후속 조치 번호: 홈·목록이 "되돌리기" 안내를 보인다
 NOTICE_PAGES = ("/", "/follow-ups")
+RECORD_PAGE = r"/(?:activities|customers)/[1-9][0-9]{0,17}"  # 후속 조치 줄이 있는 상세 화면
 
 
 def done_mark(fu: FollowUp) -> str:
@@ -47,7 +50,7 @@ def redirect_after_toggle(referer: str | None, follow_up_id: int, mine: str = ""
     if not referer:
         return None
     parts = urlsplit(referer)
-    record = re.fullmatch(r"/activities/[1-9][0-9]{0,17}", parts.path, re.ASCII)  # 활동 기록 상세: 띠의 "완료" (2027-01-01). 안내가 맨 위에 있어 줄로 내려가지 않는다
+    record = re.fullmatch(RECORD_PAGE, parts.path, re.ASCII)  # 활동 기록 상세: 띠의 "완료" (2027-01-01), 고객 상세의 후속 조치 줄. 안내가 맨 위에 있어 줄로 내려가지 않는다
     if parts.path not in NOTICE_PAGES and not record:
         return None
     query = [(k, v) for k, v in parse_qsl(parts.query, keep_blank_values=True) if k not in (NOTICE_PARAM, UNDO_PARAM, TAKEN_PARAM, BLANK_PARAM, "notice", "nt")]  # 방금 받은 일을 바로 끝내도 되돌리기는 하나
@@ -67,7 +70,7 @@ def back_to_page(referer: str | None, follow_up_id: int) -> str | None:
 
 
 TAKEN_PARAM = "fu_taken"  # "내 담당으로 받기" 뒤: 방금 받은 줄 번호들 (점으로 잇는다). 알림의 "되돌리기"가 쓴다 (홈 비평 2026-12-04 F7)
-BLANK_PARAM = "fu_blank"  # 그중 담당 칸이 비어 있던 줄: 되돌리면 담당 글도 다시 비운다
+BLANK_PARAM = "fu_blank"  # 옛 주소에 붙던 것: 읽지 않고 주소에서 빼기만 한다
 TAKEN_MAX = 200
 
 
@@ -84,48 +87,85 @@ def split_ids(raw: str) -> list[int]:
     return out
 
 
-def taken_undo(request) -> dict | None:
-    """주소의 받은 줄 번호들 -> 되돌리기 폼에 넣을 {"ids", "blank"} (없으면 None)."""
-    ids = split_ids(request.query_params.get(TAKEN_PARAM, ""))
-    return {"ids": ids, "blank": [i for i in split_ids(request.query_params.get(BLANK_PARAM, "")) if i in ids]} if ids else None
+# 받기 전의 담당: 서버만 들고 있다 (주소나 폼에 실으면 고쳐 보낸 값으로 아무나 담당으로 넣을 수 있다). 서버를 다시 켜면 잊고, 그때는 되돌리지 않고 알린다.
+# {DB: {(사람, 줄): (받기 전 담당 글, 받기 전 계정, 받으며 적은 담당 글)}}. 같은 줄을 다시 받으면 마지막 것만 남는다
+_BEFORE: "WeakKeyDictionary[object, dict[tuple[int, int], tuple[str, int | None, str]]]" = WeakKeyDictionary()
+_BEFORE_LOCK = threading.Lock()
+BEFORE_MAX = 5000
 
 
-def take_free(db: Session, user, rows: Sequence[FollowUp]) -> tuple[list[FollowUp], list[int]]:
-    """아직 담당이 없는 줄만 내 담당으로 한다: 계정 담당이 없고, 담당 글이 비었거나 내 이름이다. (받은 줄, 그중 담당 글이 비어 있던 번호)를 돌려준다.
-    조건을 붙인 UPDATE 로 정하므로 두 사람이 함께 눌러도 먼저 받은 사람의 것이 그대로 남는다 (2027-01-01). 저장(commit)은 부른 쪽이 한다."""
+def _before(db: Session) -> dict:
+    return _BEFORE.setdefault(db.get_bind(), {})
+
+
+def remember(db: Session, user, fu: FollowUp, text: str, account: int | None, now: str) -> None:
+    """이 줄을 내가 받기 전의 담당(글 `text`, 계정 `account`)과 받으며 적은 글 `now` 를 기억한다."""
+    with _BEFORE_LOCK:
+        kept = _before(db)
+        kept.pop((user.id, fu.id), None)
+        kept[(user.id, fu.id)] = (text, account, now)
+        while len(kept) > BEFORE_MAX:
+            kept.pop(next(iter(kept)))
+
+
+def take(db: Session, user, rows: Sequence[FollowUp]) -> list[FollowUp]:
+    """줄들의 담당을 나로 하고, 받은 줄을 돌려준다. "김관리 과장"처럼 이미 내 이름인 글은 그대로 두고 계정만 잇는다. 받기 전의 담당은 받은 줄만 기억해 둔다.
+    읽은 담당(글과 계정)이 아직 그대로인 남은 일만 조건을 붙인 UPDATE 로 바꾸므로, 두 사람이 함께 눌러도 먼저 받은 사람의 것이 그대로 남는다 (2027-01-01). 저장(commit)은 부른 쪽이 한다."""
     from app import guards
     from app.activity_rows import owner_matches_name
 
-    name = (user.name or user.username).strip()
-    taken, blank = [], []
+    name, taken = (user.name or user.username).strip(), []
     for fu in rows:
-        text = fu.owner or ""
-        empty = not text.strip()
-        if not empty and not owner_matches_name(text, name):
-            continue
-        done = db.execute(update(FollowUp).where(FollowUp.id == fu.id, FollowUp.done.is_(False), FollowUp.owner_user_id.is_(None), FollowUp.owner == text)
-                          .values(owner_user_id=user.id, owner=name if empty else text).execution_options(synchronize_session=False))
+        text, account = fu.owner or "", fu.owner_user_id
+        now = text if text.strip() and owner_matches_name(text, name) else name
+        done = db.execute(update(FollowUp).where(FollowUp.id == fu.id, FollowUp.done.is_(False), FollowUp.owner_user_id == account, FollowUp.owner == text)
+                          .values(owner_user_id=user.id, owner=now).execution_options(synchronize_session=False))
         if done.rowcount:
             taken.append(fu)
-            if empty:
-                blank.append(fu.id)
+            remember(db, user, fu, text, account, now)
     for fu in rows:
         db.expire(fu)
     for a in {fu.activity_id: fu.activity for fu in taken}.values():  # 바로 고친 줄은 flush 처리기가 못 본다: 활동 기록의 고친 때·사람을 여기서
         guards.touch(a, user)
-    return taken, blank
+    return taken
 
 
-def give_back(db: Session, user, rows: Sequence[FollowUp], blank: Sequence[int]) -> list[FollowUp]:
-    """방금 받은 줄을 되돌린다: 아직 내 담당인 남은 일만 계정 담당을 풀고, `blank` 줄은 담당 글도 비운다. 되돌린 줄을 돌려준다.
-    받을 때처럼 조건을 붙인 UPDATE 로 정한다: 그 사이 다른 사람이 받은 줄은 그 사람의 것으로 남는다 (2027-01-01). 저장(commit)은 부른 쪽이 한다."""
+def taken_undo(request, db: Session, user) -> dict | None:
+    """주소의 받은 줄 번호들 -> 되돌리기 폼에 넣을 {"ids"}. 내가 받은 것이 아직 그대로인 줄만이고, 없으면 None (되돌리기를 내지 않는다)."""
+    ids = split_ids(request.query_params.get(TAKEN_PARAM, ""))
+    with _BEFORE_LOCK:
+        kept = {i: _before(db)[(user.id, i)] for i in ids if (user.id, i) in _before(db)}
+    if not kept:
+        return None
+    mine = {i for i, text in db.execute(select(FollowUp.id, FollowUp.owner).where(FollowUp.id.in_(kept), FollowUp.done.is_(False), FollowUp.owner_user_id == user.id)) if text == kept[i][2]}
+    return {"ids": [i for i in ids if i in mine]} if mine else None
+
+
+def take_free(db: Session, user, rows: Sequence[FollowUp]) -> list[FollowUp]:
+    """아직 담당이 없는 줄만 내 담당으로 한다: 계정 담당이 없고, 담당 글이 비었거나 내 이름이다. 받은 줄을 돌려준다. 저장(commit)은 부른 쪽이 한다."""
+    from app.activity_rows import owner_matches_name
+
+    name = (user.name or user.username).strip()
+    return take(db, user, [fu for fu in rows if fu.owner_user_id is None and (not (fu.owner or "").strip() or owner_matches_name(fu.owner, name))])
+
+
+def give_back(db: Session, user, rows: Sequence[FollowUp]) -> list[FollowUp]:
+    """방금 받은 줄을 받기 전의 담당(글과 계정)으로 되돌린다. 되돌린 줄을 돌려준다.
+    서버가 기억하는 줄만, 아직 내가 받은 그대로인 남은 일만 바꾼다: 그 사이 다른 사람이 받거나 담당을 고친 줄, 끝난 줄, 전 담당의 계정이 없어진 줄은 그대로 둔다 (2027-01-01).
+    받을 때처럼 조건을 붙인 UPDATE 로 정한다. 저장(commit)은 부른 쪽이 한다."""
     from app import guards
 
+    with _BEFORE_LOCK:
+        kept = {fu.id: _before(db)[(user.id, fu.id)] for fu in rows if (user.id, fu.id) in _before(db)}
+    people = {account for _, account, _ in kept.values() if account is not None}
+    here = set(db.scalars(select(User.id).where(User.id.in_(people)))) if people else set()
     given = []
     for fu in rows:
-        values = {"owner_user_id": None} | ({"owner": ""} if fu.id in blank else {})
-        if db.execute(update(FollowUp).where(FollowUp.id == fu.id, FollowUp.done.is_(False), FollowUp.owner_user_id == user.id)
-                      .values(**values).execution_options(synchronize_session=False)).rowcount:
+        text, account, now = kept.get(fu.id, ("", None, None))
+        if now is None or (account is not None and account not in here):
+            continue
+        if db.execute(update(FollowUp).where(FollowUp.id == fu.id, FollowUp.done.is_(False), FollowUp.owner_user_id == user.id, FollowUp.owner == now)
+                      .values(owner=text, owner_user_id=account).execution_options(synchronize_session=False)).rowcount:
             given.append(fu)
     for fu in rows:
         db.expire(fu)
@@ -142,6 +182,14 @@ def toggled_id(raw: str) -> int | None:
     from app.idparse import parse_id
 
     return parse_id((raw or "").partition(".")[0])
+
+
+def of_customer(db: Session, user, number: int | None, customer_id: int) -> bool:
+    """이 후속 조치가 그 고객의 활동 기록에서 나왔고 내가 볼 수 있는 것인가."""
+    from app import visibility
+
+    fu = db.get(FollowUp, number) if number is not None else None
+    return fu is not None and any(c.id == customer_id for c in fu.activity.customers) and bool(visibility.visible_rows(db, user, [fu]))
 
 
 def toggled_notice(db: Session, raw: str, undone: bool = False, user: User | None = None) -> dict | None:

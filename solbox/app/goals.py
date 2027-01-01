@@ -268,10 +268,10 @@ FIX = {  # 빠진 것 -> (큰 글, 버튼). 앞의 것부터 챙긴다: 결재�
 }
 
 
-WON_WHY = {  # 수주 금액 아래의 까닭 -> (실적이 있을 때, 0원일 때, 버튼). 버튼은 첫 기록의 그 칸을 연다
-    "date": ("결재일이 빠진 수주 {n}건", "결재일이 빠진 수주 {n}건이 아직 안 들어갔어요", FIX["date"][1]),
-    "amount": ("금액이 빠진 수주 {n}건", "금액이 빠진 수주 {n}건이 0원으로 들어갔어요", FIX["amount"][1]),
-    "stage": ("수주가 아닌데 실적에 든 것 {n}건", "수주가 아닌데 실적에 든 것 {n}건", "열어 보기"),
+WON_WHY = {  # 수주 금액 아래의 까닭 -> (한 건일 때, 여럿일 때, 버튼). 버튼은 첫 기록의 이름과 함께, 누르면 그 칸이 열린다
+    "date": ("결재일을 적어야 {year} 수주에 들어가요", "수주 {n}건은 결재일을 적어야 {year} 수주에 들어가요", FIX["date"][1]),
+    "amount": ("금액이 빠진 수주 {n}건이 0원으로 들어갔어요",) * 2 + (FIX["amount"][1],),
+    "stage": ("수주가 아닌데 실적에 든 것 {n}건",) * 2 + ("열어 보기",),
 }
 
 
@@ -281,15 +281,17 @@ def fix_label(gap: dict) -> str:
 
 
 def won_why(won: Metric, year: int, today: date) -> list[dict]:
-    """수주 금액 바로 아래의 까닭 (홈과 목표 화면이 같은 말, 모양 규칙 7-10 나): [{"say", "label", "href"}]. 실적에서 빠졌거나 맞지 않는 수주를 까닭마다 한 줄,
+    """수주 금액 바로 아래의 까닭 (홈과 목표 화면이 같은 말, 모양 규칙 7-10 나): [{"say", "name", "label", "href"}]. 실적에서 빠졌거나 맞지 않는 수주를 까닭마다 한 줄,
     빠진 것이 없는데 0건이면 결재된 수주가 없다고 말한다. 계약과 금액이 다른 것은 상세의 띠가 말하므로 여기서는 뺀다."""
     by = {kind: [g for g in won.gaps if g.get("kind") == kind] for kind in WON_WHY}
     out = []
-    for kind, (say, zero, label) in WON_WHY.items():
+    word = "올해" if year == today.year else f"{year}년"
+    for kind, (one, many, label) in WON_WHY.items():
         if n := len(by[kind]):
-            out.append({"say": (zero if not won.done else say).format(n=n), "label": label, "href": by[kind][0]["url"]})
+            first = by[kind][0]
+            out.append({"say": (one if n == 1 else many).format(n=n, year=word), "name": first["name"], "label": label, "href": first["url"]})
     if not out and not won.count:
-        out.append({"say": "올해 결재된 수주가 아직 없어요" if year == today.year else f"{year}년에 결재된 수주가 없어요", "label": "", "href": ""})
+        out.append({"say": "올해 결재된 수주가 아직 없어요" if year == today.year else f"{year}년에 결재된 수주가 없어요", "name": "", "label": "", "href": ""})
     return out
 
 
