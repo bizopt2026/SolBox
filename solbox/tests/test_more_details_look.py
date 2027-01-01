@@ -79,9 +79,9 @@ def test_bid_page(db, world):
     assert _blue(html) == [("a", f"/opportunities/new?bid_notice_id={n.id}")]
     assert 'target="_blank" rel="noopener noreferrer"' in _strip(html), "나라장터는 새 탭"
     key = _text(re.search(r'<section class="card key-info".*?</section>', html, re.S).group(0))
-    assert "추정가격 2.3억" in key and "전자입찰" in key and "배정예산" not in key and "지역 제한" not in key
+    assert "추정가격 2억 3천만 원 부가세 제외" in key and "전자입찰" in key and "배정예산" not in key and "지역 제한" not in key
     more = _text(html.split('id="more"', 1)[1])
-    assert "공고번호" in more and "배정예산 2.5억" in more
+    assert "공고번호" in more and "배정예산 2억 5천만 원" in more and "230,000,000원" in more
 
 
 def test_late_bid_can_still_become_an_opportunity(db, world):
@@ -121,8 +121,8 @@ def test_an_opportunity_of_another_team_is_not_mentioned(db, world, kind):
 def test_dept_steps_from_finding_to_making():
     d = DeptOpportunity(id=7, code="S", name="건", status_bucket="open", review_status="", active=True, amount=1_600_000_000)
     say = lambda n=0, running=False, off=False: _say(src.for_dept(d, [], n, running, off, T))  # noqa: E731
-    assert say() == ("본부 영업중 · 16억", "함께 제안할 것을 찾아요", ["AI에게 추천받기", "직접 고르기"])
-    assert say(off=True) == ("본부 영업중 · 16억", "함께 제안할 것을 골라요", ["직접 고르기"]), "AI 가 꺼져 있으면 AI 를 권하지 않는다"
+    assert say() == ("본부 영업중 · 16억 원", "함께 제안할 것을 찾아요", ["AI에게 추천받기", "직접 고르기"])
+    assert say(off=True) == ("본부 영업중 · 16억 원", "함께 제안할 것을 골라요", ["직접 고르기"]), "AI 가 꺼져 있으면 AI 를 권하지 않는다"
     assert say(running=True) == ("AI가 일하는 중", "AI가 함께 제안할 것을 찾고 있어요", [])
     assert say(2) == ("AI 추천 2개", "함께 제안할 솔루션을 골라요", []), "줄마다 고르는 화면에는 큰 버튼이 없다"
     d.candidates.append(DeptOppSolution(solution=Solution(name="주차장 태양광")))

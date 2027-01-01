@@ -17,7 +17,7 @@
 {% endcall %}
 {% include "_next_step.html" %}
 {% if not ns %}<p class="stage-side-now"><b>{{ kdatetime(n.closes_at) }}에 마감했어요</b></p>{% endif %}
-{% set price %}{% if n.est_price is not none %}{{ eok(n.est_price) }} <small class="muted">{{ "{:,}".format(n.est_price) }}원, 부가세 제외</small>{% endif %}{% endset %}
+{% set price %}{% if n.est_price is not none %}{{ eok(n.est_price) }} <small class="muted">부가세 제외</small>{% endif %}{% endset %}
 {% set budget %}{% if n.budget is not none %}{{ eok(n.budget) }} <small class="muted">{{ "{:,}".format(n.budget) }}원</small>{% endif %}{% endset %}
 {% set closes %}{% if n.closes_at %}{{ time_tag(n.closes_at, clock=true) }}{% if left and not left.startswith("오늘") %} <small class="muted">{{ left }}</small>{% endif %}{% endif %}{% endset %}
 {% set side_material = has_materials("bid_notice", n) | trim %}
@@ -78,11 +78,12 @@
     {% if side_material %}{{ material_card("bid_notice", n, help="공고와 낱말이 맞는 자료예요. 붙인 자료는 AI 대화가 함께 읽어요.") }}{% endif %}
   </aside>
   {% endif %}
-  {% call more(["공고번호 · 배정예산 · 날짜", "참고할 리서치 자료" if not side_material]) %}
+  {% call more(["공고번호 · 정확한 금액 · 날짜", "참고할 리서치 자료" if not side_material]) %}
     <section class="card" aria-labelledby="h-rest">
       <h2 id="h-rest">그 밖의 공고 정보</h2>
       <dl class="ki">
         {{ ki_row("공고번호", n.no ~ "-" ~ n.ord) }}
+        {% if price | trim %}{{ ki_row("추정가격", "{:,}".format(n.est_price) ~ "원") }}{% endif %}
         {% if price | trim and budget | trim %}{{ ki_row("배정예산", budget) }}{% endif %}
         {{ ki_row("게시", time_tag(n.posted_at, clock=true)) }}
         {% if n.opens_at %}{{ ki_row("개찰", time_tag(n.opens_at, clock=true)) }}{% endif %}

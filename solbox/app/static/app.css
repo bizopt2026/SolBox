@@ -1528,7 +1528,7 @@ button.chip.starter:hover { background: var(--sunken); }
 .sub-list .li-row .item-act { margin-left: auto; }
 @media (max-width: 600px) { .sub-list .li-row .item-act { min-height: 40px; } }
 
-/* --- 도움말 화면: 업무 흐름 그림, 용어, 이럴 땐 이렇게, 단축키 --- */
+/* --- 도움말 화면: 일이 이어지는 차례, 말 뜻, 화면마다 도움말, 단축키 --- */
 .help-flow .flowrow { display: flex; align-items: flex-start; gap: var(--s3); }
 .help-flow .flow-title { flex: none; width: 44px; padding-top: var(--s2); font-size: var(--fs-small); font-weight: var(--fw-strong); color: var(--ink-3); letter-spacing: 0; }
 .flowline { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--s2) 28px; }
