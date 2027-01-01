@@ -424,7 +424,7 @@ PARAM_NOTICES: dict[str, Callable[[str], Notice | None]] = {
     "stage": _stage_notice("stage", "준비 단계를"),
     "opportunity_stage": _stage_notice("opportunity_stage", "영업기회 단계를"),
     "fu_undone": lambda v: Notice("ok", {"open": "되돌렸어요: 후속 조치를 다시 남은 일로 표시했어요.", "done": "되돌렸어요: 후속 조치를 다시 완료로 표시했어요."}[v]) if v in ("open", "done") else None,  # 7차 F14
-    "fu_mine_n": lambda v: Notice("ok", f"후속 조치 {int(v)}건을 내 담당으로 받았어요. 내 할 일에서 볼 수 있어요.") if v.isascii() and v.isdecimal() and 0 < len(v) <= 4 else None,  # 홈 비평 2026-12-04 F7: 몇 건인지 말한다
+    "fu_mine_n": lambda v: Notice("ok", f"후속 조치 {int(v)}건을 내 담당으로 받았어요.") if v.isascii() and v.isdecimal() and 0 < len(v) <= 4 else None,  # 홈 비평 2026-12-04 F7: 몇 건인지 말한다
     "fu_mine_part": _taken_part_notice,
     "direction_linked": lambda v: Notice("ok", f"방향을 골랐어요. 이 방향의 솔루션 {int(v)}개를 이어진 영업기회의 검토 솔루션에 더했어요.") if v.isascii() and v.isdecimal() and 0 < len(v) <= 4 and int(v) else None,
     "feasibility_counted": lambda v: Notice("ok", f"사업성 검토 완료일을 적었어요. {int(v)}년 제안 실적에 들어갔어요.") if _year(v) else None,

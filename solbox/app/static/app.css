@@ -3055,6 +3055,7 @@ body:has(.memo-list input[name="pick"]:checked) .memo-bar { display: block; }
 .ns-acts form { margin: 0; }
 .ns-acts > .button, .ns-acts > form > button, .ns-acts > .ns-form > summary { min-height: var(--ctl-big); padding-left: var(--s4); padding-right: var(--s4); }
 .ns-acts > :is(.button, .ns-form > summary):not(.primary), .ns-acts > form > .button:not(.primary), .ns-acts > .ns-form > summary:not(.primary) { border-color: transparent; background: none; color: var(--brand); }  /* 옆 버튼은 글자 버튼 */
+.ns-acts > form:only-child > .button:not(.primary) { border-color: var(--line-2); background: var(--surface); color: var(--ink); }  /* 파란 버튼 없이 혼자면 보통 버튼 (남의 할 일의 "끝냈어요") */
 .ns-acts > :is(.button, form > .button, .ns-form > summary):not(.primary):hover { background: var(--sunken); }
 @media (min-width: 601px) { .ns-acts > .button, .ns-acts > form, .ns-acts > form > button, .ns-form > summary { flex: none; white-space: nowrap; } }  /* 넓은 화면에서 띠의 버튼 글자가 꺾이지 않는다. 휴대폰은 밑의 600px 규칙이 한 줄씩 채운다 */
 .ns-form > summary { list-style: none; cursor: pointer; }
