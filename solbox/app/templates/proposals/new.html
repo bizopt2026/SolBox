@@ -7,7 +7,7 @@
 {{ form_error(error) }}
 {% set aig = ai_gate() %}
 <form method="post" action="/proposals" class="form-page ask target-form" data-keep-form="proposal">
-  {{ form_token() }}
+  {{ form_token() }}{% if form.from_source %}<input type="hidden" name="from_source" value="{{ form.from_source }}">{% endif %}{# 어느 화면에서 왔는지: 저장할 때 나온 곳으로 적는다 #}
   {# 물음은 고객 하나. 솔루션은 AI가 고르고 영업기회는 하나면 미리 골라 글로 보이고, 나머지는 "나중에 채워도 돼요" 에 접는다. 여러 고객 제안이거나 접힌 칸에 오류가 있을 때만 펴서 연다 (입력 쉽게 2027-01-01) #}
   {% set is_group_form = form.target_kind == "group" %}{% set ef = error_field(error) if error else none %}
   {% set filled = [

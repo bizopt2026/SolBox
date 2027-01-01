@@ -9,6 +9,7 @@
     {{ row("status", "상태", ont.project_status_text(project.status)) }}
     {{ row("period", "기간", project.period | period_text) }}
     {{ row("bm", ont.prop("project", "bm"), bm_v | trim) }}
+    {{ row("source", ont.prop("project", "source"), source_value(source) if source.top else "") }}
     {{ row("description", "설명", project.description) }}
   </dl>
   {% set blank = [] %}{% for name, v in (("상태", project.status), ("기간", project.period), (ont.prop("project", "bm"), bm_v | trim), ("설명", project.description)) if not v %}{% set _ = blank.append(name) %}{% endfor %}

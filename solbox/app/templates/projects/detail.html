@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import page_header, confirm_link, meta_card %}
+{% from "_macros.html" import page_header, confirm_link, meta_card, source_value, source_meta %}
 {% from "_related.html" import related_card %}
 {% from "_look_rows.html" import rows_of %}
 {% block title %}{{ project.name }}{% endblock %}
@@ -32,7 +32,7 @@
     {% if project.memo %}<section class="card stack" aria-labelledby="h-memo"><div class="card-head"><h2 id="h-memo">메모</h2><a href="{{ edit }}">고치기</a></div><p class="pre-line">{{ project.memo }}</p></section>{% endif %}
     {{ related_card(related, hide_empty=true) }}
     {% include "_link_history.html" %}{% include "_text_history.html" %}
-    {{ meta_card(meta) }}
+    {% call meta_card(meta) %}{{ source_meta(source) }}{% endcall %}
     {% if can_delete %}<p class="more-delete"><span class="actions-danger">{{ confirm_link("/projects/" ~ project.id ~ "/delete", "지우기", ask=((delete_impact(project) ~ " ") if delete_impact(project) else "") ~ josa(project.name, "을/를") ~ " 지울까요?") }}</span></p>{% endif %}
     </div>
   </details>

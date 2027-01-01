@@ -9,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.idparse import parse_id
-from app import business_types as bts, candidates, next_step, next_step_sources, ontology, opportunities as opps, relations, ui
+from app import business_types as bts, candidates, next_step, next_step_sources, ontology, opportunities as opps, record_sources, relations, ui
 from app import alignment, bm_plan, guards, history, money, notices, said
 from app.ai import gate
 from app.ai.gate import require_ai_on
@@ -52,7 +52,7 @@ def _detail_page(request: Request, db: Session, user: User, bm: BM, error: str |
         is_new=bm_plan.is_new(bm), summary=None if bm_plan.is_new(bm) else bm_plan.op_summary(db, bm), job=job,
         position=queue_position(db, job) if job is not None and job.status in ontology.JOB_ACTIVE else 0, next=f"/bms/{bm.id}",
         idea_solutions=sols, idea_needs=needs, money=money, idea_sig=bm_plan.idea_sig, idea_materials=bm_plan.idea_materials, crumbs=bm_plan.crumbs(bm, bm.kind, (bm.name, None)), nav_item=bm_plan.nav_item(bm),
-        **next_step_sources.without_strip_links(relations.page_related(db, bm, user), ns), ns=ns, has_dependents=bool(bm.projects or bm.opportunities or bm.proposals), can_delete=can_delete(user, bm), meta=ui.stamp_info(db, bm), changes=bm_plan.change_rows(db, bm),
+        **next_step_sources.without_strip_links(relations.page_related(db, bm, user), ns), ns=ns, has_dependents=bool(bm.projects or bm.opportunities or bm.proposals), can_delete=can_delete(user, bm), meta=ui.stamp_info(db, bm), source=record_sources.view(db, user, bm), changes=bm_plan.change_rows(db, bm),
     )
 
 
@@ -125,7 +125,7 @@ def create(
         return _form_page(request, db, {**values, "kind": kind, "solution_ids": [n for i in solution_ids if (n := parse_id(i)) is not None]}, error=error)
     if dup := duplicate_warning(db, BM, name, confirm_dup):
         return _form_page(request, db, {**values, "kind": kind, "solution_ids": [n for i in solution_ids if (n := parse_id(i)) is not None]}, duplicate=dup)
-    bm = BM(**_db_values(values), kind=kind, created_by_id=user.id)
+    bm = BM(**_db_values(values), kind=kind, source_type=record_sources.MANUAL, created_by_id=user.id)
     bm.solutions = pick(db, Solution, solution_ids)
     db.add(bm)
     db.commit()

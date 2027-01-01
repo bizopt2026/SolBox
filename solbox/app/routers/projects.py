@@ -8,7 +8,7 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session, selectinload
 
 from app.idparse import parse_id
-from app import money, new_customer, next_step, ontology, opportunities as opps, relations, ui
+from app import money, new_customer, next_step, ontology, opportunities as opps, record_sources, relations, ui
 from app import guards, notices
 from app.db import get_db
 from app.guards import Once, Rev, form_once, rev_form
@@ -98,7 +98,7 @@ def new_form(
 ):
     cid = parse_id(customer_id)
     pre = str(cid) if cid is not None and db.get(Customer, cid) is not None else ""
-    return _form_page(request, db, {**{f: "" for f in FIELDS}, "customer_id": pre, "new_customer": new_customer.Draft(pre)})
+    return _form_page(request, db, {**{f: "" for f in FIELDS}, "customer_id": pre, "new_customer": new_customer.Draft(pre), record_sources.FIELD: record_sources.start(db, user, request.query_params)})
 
 
 @router.post("")
@@ -108,11 +108,11 @@ def create(
     period: str = Form(""), status: str = Form(""), memo: str = Form(""), bm_id: str = Form(""), confirm_dup: str = Form(""),
     user: User = Depends(require_user), db: Session = Depends(get_db),
     mirror: KnowledgeMirror = Depends(get_mirror), fields: frozenset = Depends(submitted_fields), once: Once = Depends(form_once),
-    typed: new_customer.Typed = Depends(new_customer.typed),
+    typed: new_customer.Typed = Depends(new_customer.typed), from_source: str = Form(""),
 ):
     nc = new_customer.read(db, customer_id, typed.name, typed.seen, button="프로젝트 만들기")
     values, error = _parse(name, customer_id, description, period, status, memo, db, bm_id if "bm_id" in fields else None, new=nc.wanted)
-    form = {**{f: "" for f in FIELDS}, **values, "customer_id": nc.pick, "new_customer": nc}
+    form = {**{f: "" for f in FIELDS}, **values, "customer_id": nc.pick, "new_customer": nc, record_sources.FIELD: from_source}
     if nc.error or error:
         return _form_page(request, db, form, error=nc.error or error)
     if dup := duplicate_warning(db, Project, name, confirm_dup):
@@ -123,7 +123,7 @@ def create(
             db.rollback()
             return _form_page(request, db, form, error=problem)
         values["customer_id"] = customer.id
-    project = Project(**values, created_by_id=user.id)
+    project = Project(**values, **record_sources.read(db, user, from_source, {"customer": [values["customer_id"]]}), created_by_id=user.id)
     db.add(project)
     db.commit()
     db.refresh(project.customer)
@@ -142,7 +142,7 @@ def detail(project_id: int, request: Request, user: User = Depends(require_user)
         **relations.without_strip_actions(relations.page_related(db, project, user), ns),
         opportunity=opp, win_tasks=[t for t in next_step.won_state(db, user, opp) if t.code != "project"] if opp is not None and opp.stage == ontology.OPPORTUNITY_STAGE_WON else [],  # 볼 수 없는 영업기회면 빈 목록
         can_delete=can_delete(user, project), meta=ui.stamp_info(db, project),
-        ns=ns,
+        ns=ns, source=record_sources.view(db, user, project),
     )
 
 

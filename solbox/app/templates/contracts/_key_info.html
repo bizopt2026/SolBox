@@ -18,6 +18,7 @@
     {{ row("auto_renew", ont.prop("contract", "auto_renew"), {true: "자동 갱신", false: "자동 갱신 아님"}.get(c.auto_renew, "") ~ ((" · 해지 통지 " ~ c.notice_days ~ "일 전") if c.notice_days is not none else "")) }}
     {{ row("termination_note", ont.prop("contract", "termination_note"), c.termination_note, false) }}
     {{ row("owner", ont.prop("contract", "owner"), (user_names.get(c.owner_user_id) or "") ~ ((" · 검토 " ~ c.reviewers) if c.reviewers else "")) }}
+    {{ row("source", ont.prop("contract", "source"), source_value(source) if source.top else "", false) }}
     {{ row("memo", ont.prop("contract", "memo"), c.memo, false) }}
   </dl>
 </section>
