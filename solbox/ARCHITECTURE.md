@@ -99,6 +99,7 @@ flowchart LR
 | `app/won_solutions.py` | 수주한 솔루션(R64): 이번 수주에서 남긴 것만 읽기, 미리 고르기, 저장, 되돌리기, 변경 이력 글 |
 | `app/past_results.py` | 같은 솔루션의 지난 수주·실패 사유(정해진 이름만)를 제안 지시문에, 고객용 파일에서는 뺌 |
 | `app/past_proposals.py` | 지난 제안의 방향과 장 순서를 작업 때 DB 에서 골라 제안 지시문에, 참고한 번호 기록(`proposals.past_refs`), 결과에서 다른 기록의 이름 거르기 |
+| `app/our_name.py` | 우리 회사 이름의 영문과 한글 표기 (`deck_company` 하나에서). 이름을 거를 때 우리 이름을 남기는 데 씀 |
 | `app/research_materials.py` | 리서치 자료의 나온 조사(`seen`), 비슷한 자료 찾기와 묶기, 보관, 담기 되돌리기, 조사를 지우기 전에 항목 글 떠 두기(`keep_items`) |
 | `app/research_view.py` | 리서치 화면이 쓰는 모양: 조사 제목(핵심 한 줄), 목차 항목, 자료를 종류·조사로 묶기 |
 | `app/today_work.py`, `routers/home.py` | 홈: 할 일 목록(후속 조치·영업기회를 한 목록으로)과 만들던 제안은 `today_work`(그다음 다섯 줄은 `next_rows`), 맨 위 "지금 할 일" 하나는 `home.do_now`, 올해 수주는 `goals.progress` 그대로, 다음 할 일과 영업기회 줄의 말은 `next_step`(`todo_line`, `NextStep.when`·`parts`). 질의 수는 기록 수와 무관 |

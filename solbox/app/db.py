@@ -43,8 +43,9 @@ class AppSession(Session):
         return super().get(entity, ident, *args, **kwargs)
 
 
-def make_session_factory(engine: Engine) -> sessionmaker[Session]:
-    return sessionmaker(bind=engine, class_=AppSession, expire_on_commit=False)
+def make_session_factory(engine: Engine, info: dict | None = None) -> sessionmaker[Session]:
+    """`info` 는 모든 세션이 지니는 값 (우리 회사 이름의 표기 `our_names`)."""
+    return sessionmaker(bind=engine, class_=AppSession, expire_on_commit=False, info=info or {})
 
 
 def get_db(request: Request) -> Iterator[Session]:
