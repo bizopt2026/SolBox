@@ -731,7 +731,7 @@ def test_a_sentence_with_an_amount_is_never_cut_into_a_name():
 
 @pytest.mark.parametrize("text, name", [
     ("견적 유효기간이 자료에 없어 뺐습니다", ""), ("단가 모름", ""), ("자료 없음", ""), ("수천만 원은 추정", ""), ("투자비 원은", ""), ("원", ""), ("고객의 요구", ""), ("얼마나 올랐는지", ""), ("전력비를 줄인 까닭", ""), ("설치 담당자를 아직 몰라요", ""),
-    ("견적 유효기간", "견적 유효기간"), ("투자 금액 확인", "투자 금액"), ("회수 기간 확인 필요", "회수 기간"), ("설치 일정을 확정할 것", "설치 일정"), ("전력비 단가 확인 필요", "전력비 단가"), ("충전 시간", "충전 시간"), ("공장 구조 확인", "공장 구조"), ("CO2 배출량 확인", "CO2 배출량"), ("분전함 위치", "분전함 위치")])
+    ("견적 유효기간", "견적 유효기간"), ("투자 금액 확인", "투자 금액"), ("회수 기간 확인 필요", "회수 기간"), ("설치 일정을 확정할 것", "설치 일정"), ("전력비 단가 확인 필요", "전력비 단가"), ("충전 시간", "충전 시간"), ("공장 구조 확인", "공장 구조"), ("CO2 배출량 확인", "CO2 배출량"), ("분전함 위치", "분전함 위치"), ("공사 재료비 확인", "공사 재료비"), ("자재비용 확인 필요", "자재비용")])
 def test_a_name_is_used_only_when_it_is_sure(text, name):
     assert slide_text.phrase(text) == name
 
@@ -783,3 +783,36 @@ def test_what_is_written_is_what_the_customer_reads(app, user_client, db, settin
 def test_a_line_that_only_looks_alike_is_not_pointed_at(item, lines, found):
     spot = slide_text.find({"kind": "bullets", "title": "장", "bullets": lines}, item)
     assert (spot.kind, spot.piece) == ((slide_text.FOUND, found) if found else (slide_text.MISSING, "")) and (found or not spot.text or spot.text == slide_text.phrase(item))
+
+
+STATES = ("미확인", "재확인", "재확인 필요", "미확정", "미정", "재검토", "재검토 필요", "추가 확인", "추가 확인 필요", "재산정", "재산정 필요", "확인 요망", "확인 불가", "확인 중", "검토 중", "협의 필요", "협의 중", "미제출", "불확실", "비공개", "무관", "추정", "가정", "예정", "예상",
+          "최종 확인 필요", "별도 확인", "확인", "확인 필요", "검토 필요", "필요", "여부", "확인해 주세요", "확인할 것", "확인이 필요해요", "재확인이 필요합니다", "미확인.", "재확인 여부")
+THINGS = ("단가", "견적", "일정", "면적", "담당자", "전력비 단가", "설치 일정", "투자 금액", "보증 기간", "공사 원가", "주민 협의", "진입 도로", "회의 장소", "CO2 배출량", "추가 설비", "미세먼지 농도", "재고 수량", "예산", "가격")
+
+
+def test_a_name_is_made_only_of_whole_words_of_the_note():
+    """끝말과 이름을 모두 엮는다: 나온 이름은 원래 글에 있는 온전한 낱말뿐이고, 한 글자 꼬리가 남지 않는다."""
+    bad = []
+    for thing in THINGS:
+        for state in STATES:
+            for text in (f"{thing} {state}", f"{thing}{'이' if slide_text.final_consonant(thing) else '가'} {state}", f"{thing}: {state}"):
+                name = slide_text.phrase(text)
+                if name and (not set(name.split()) <= set(re.split(r"[ :]+", text.replace(f"{thing}이 ", f"{thing} ").replace(f"{thing}가 ", f"{thing} "))) or any(len(w) < 2 for w in name.split()) or not name.startswith(thing)):
+                    bad.append((text, name))
+    assert bad == []
+    for thing in THINGS:  # 온전히 뗄 수 있는 끝말이면 이름을 쓴다
+        assert {slide_text.phrase(f"{thing} {s}") for s in ("확인", "확인 필요", "검토 필요", "미정", "확인해 주세요")} == {thing}
+        assert {slide_text.phrase(f"{thing} {s}") for s in ("미확인", "재확인 필요", "미확정", "재검토", "추가 확인", "재산정", "확인 요망", "확인 불가", "검토 중")} == {""}
+
+
+def test_a_note_that_says_it_is_not_confirmed_is_shown_as_it_is(user_client, db, settings):
+    p = _answers(db, settings)
+    slides = [dict(s) for s in p.outline["slides"]]
+    slides[1].update(bullets=["낮에도 불을 켜요", "그늘이 없어요"], icons=[], needs_check=["단가 미확인", "견적 재확인 필요"])
+    p.outline = {**p.outline, "slides": slides}
+    db.commit()
+    html = user_client.get(f"/proposals/{p.id}/outline").text
+    assert [h for h, _ in _spots(html, 1)] == ['"단가 미확인"', '"견적 재확인 필요"']
+    _press(user_client, p, 1, 0, "add", "월 120만 원")
+    db.refresh(p)
+    assert p.outline["slides"][1]["bullets"][-1] == "월 120만 원"

@@ -20,7 +20,7 @@ from jinja2 import pass_context
 from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import case, func, or_, select
-from sqlalchemy.exc import InvalidRequestError, OperationalError
+from sqlalchemy.exc import IntegrityError, InvalidRequestError, OperationalError
 from sqlalchemy.orm.exc import StaleDataError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.sessions import SessionMiddleware
@@ -619,6 +619,7 @@ def create_app(settings: Settings) -> FastAPI:
     app.add_exception_handler(OperationalError, _operational_error_handler)
     app.add_exception_handler(InvalidRequestError, _gone_handler)
     app.add_exception_handler(StaleDataError, _gone_handler)
+    app.add_exception_handler(IntegrityError, _gone_handler)
     app.add_exception_handler(Exception, _server_error_handler)
 
     static_dir = APP_DIR / "static"
