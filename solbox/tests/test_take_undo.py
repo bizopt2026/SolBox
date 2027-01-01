@@ -1,5 +1,6 @@
 """할 일을 내 담당으로 받은 뒤의 되돌리기 (2027-01-01): 받기 전의 담당(글과 계정)으로 돌아가고, 그사이 바뀐 줄은 그대로 두고 말한다."""
 import re
+import threading
 from datetime import date
 from urllib.parse import unquote
 
@@ -171,3 +172,50 @@ def test_finishing_on_the_customer_page_can_be_undone_there(world, mate, db):  #
     db.expire_all()
     assert db.get(FollowUp, f.id).done is False and "되돌렸어요" in world["me"].get(back).text
     assert "fu-notice" not in world["me"].get(f"{here}?fu_toggled=99999").text
+
+
+@pytest.mark.parametrize("path", ["one", "bulk", "mine-all"])
+def test_two_people_taking_together_leave_one_owner_each(world, mate, db, monkeypatch, path):  # noqa: F811
+    """둘 다 담당이 없는 것을 읽은 뒤에 받는다: 줄마다 한 사람만 받고, 못 받은 사람에게는 그렇다고 말하고 되돌리기도 내지 않는다."""
+    fus = _rows(db, world)
+    for f in fus:
+        f.owner, f.owner_user_id = "", None
+    db.commit()
+    ids = [fus[0].id] if path == "one" else [f.id for f in fus]
+    url, data = {"one": (f"/follow-ups/{ids[0]}/mine", {}), "bulk": ("/follow-ups/bulk", {"ids": ids, "action": "mine"}), "mine-all": ("/follow-ups/mine-all", {"ids": ids})}[path]
+    ready, real, got, went = threading.Barrier(2), fu_lib.take, {}, {}
+
+    def together(s, user, rows):
+        assert all(f.owner_user_id is None for f in rows)
+        ready.wait(10)
+        got[user.id] = [f.id for f in real(s, user, rows)]
+        return [s.get(FollowUp, i) for i in got[user.id]]
+
+    monkeypatch.setattr(fu_lib, "take", together)
+    people = {"hana": world["me"], "mate": mate}
+    threads = [threading.Thread(target=lambda k=k, c=c: went.update({k: c.post(url, data=data, headers={"referer": HOST + "/follow-ups?view=all"}, follow_redirects=False).headers["location"]})) for k, c in people.items()]
+    [t.start() for t in threads]
+    [t.join(30) for t in threads]
+    assert len(got) == 2 and sorted(i for v in got.values() for i in v) == sorted(ids)  # 빠진 줄도, 두 번 받은 줄도 없다
+    db.expire_all()
+    assert {f.id: f.owner_user_id for f in fus if f.id in ids} == {i: who for who, v in got.items() for i in v}
+    for k, c in people.items():
+        mine = got.get(world["hana"].id, []) if k == "hana" else next(v for who, v in got.items() if who != world["hana"].id)
+        page = c.get(went[k]).text
+        assert ("다른 사람이" in page) is (len(mine) < len(ids)) and (_undo(page) or {"ids": []})["ids"] == [str(i) for i in mine]
+
+
+def test_a_row_finished_or_rewritten_while_taking_stays(app, world, mate, db):  # noqa: F811
+    """읽은 뒤 끝났거나 담당 글이 바뀐 줄은 받지 않고, 전 담당도 기억하지 않는다."""
+    fus = _rows(db, world)
+    ids = [f.id for f in fus]
+    with app.state.session_factory() as s:
+        me, rows = s.get(User, world["hana"].id), [s.get(FollowUp, i) for i in ids]
+        assert all(f.activity for f in rows)
+        s.commit()
+        fus[0].done, fus[1].owner = True, "이 대리"
+        db.commit()
+        assert [f.id for f in fu_lib.take(s, me, rows)] == ids[2:]
+        s.commit()
+        assert {i for who, i in fu_lib._before(s) if who == me.id} == set(ids[2:])
+    assert _owners(db, fus)[1] == ("이 대리", None)

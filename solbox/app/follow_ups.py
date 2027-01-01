@@ -108,15 +108,26 @@ def remember(db: Session, user, fu: FollowUp, text: str, account: int | None, no
             kept.pop(next(iter(kept)))
 
 
-def take(db: Session, user, fu: FollowUp) -> None:
-    """이 줄의 담당을 나로 한다. "김관리 과장"처럼 이미 내 이름인 글은 그대로 두고 계정만 잇는다. 받기 전의 담당은 기억해 둔다. 저장(commit)은 부른 쪽이 한다."""
+def take(db: Session, user, rows: Sequence[FollowUp]) -> list[FollowUp]:
+    """줄들의 담당을 나로 하고, 받은 줄을 돌려준다. "김관리 과장"처럼 이미 내 이름인 글은 그대로 두고 계정만 잇는다. 받기 전의 담당은 받은 줄만 기억해 둔다.
+    읽은 담당(글과 계정)이 아직 그대로인 남은 일만 조건을 붙인 UPDATE 로 바꾸므로, 두 사람이 함께 눌러도 먼저 받은 사람의 것이 그대로 남는다 (2027-01-01). 저장(commit)은 부른 쪽이 한다."""
+    from app import guards
     from app.activity_rows import owner_matches_name
 
-    name, text, account = (user.name or user.username).strip(), fu.owner or "", fu.owner_user_id
-    if not (text.strip() and owner_matches_name(text, name)):
-        fu.owner = name
-    fu.owner_user_id = user.id
-    remember(db, user, fu, text, account, fu.owner)
+    name, taken = (user.name or user.username).strip(), []
+    for fu in rows:
+        text, account = fu.owner or "", fu.owner_user_id
+        now = text if text.strip() and owner_matches_name(text, name) else name
+        done = db.execute(update(FollowUp).where(FollowUp.id == fu.id, FollowUp.done.is_(False), FollowUp.owner_user_id == account, FollowUp.owner == text)
+                          .values(owner_user_id=user.id, owner=now).execution_options(synchronize_session=False))
+        if done.rowcount:
+            taken.append(fu)
+            remember(db, user, fu, text, account, now)
+    for fu in rows:
+        db.expire(fu)
+    for a in {fu.activity_id: fu.activity for fu in taken}.values():  # 바로 고친 줄은 flush 처리기가 못 본다: 활동 기록의 고친 때·사람을 여기서
+        guards.touch(a, user)
+    return taken
 
 
 def taken_undo(request, db: Session, user) -> dict | None:
@@ -131,28 +142,11 @@ def taken_undo(request, db: Session, user) -> dict | None:
 
 
 def take_free(db: Session, user, rows: Sequence[FollowUp]) -> list[FollowUp]:
-    """아직 담당이 없는 줄만 내 담당으로 한다: 계정 담당이 없고, 담당 글이 비었거나 내 이름이다. 받은 줄을 돌려준다.
-    조건을 붙인 UPDATE 로 정하므로 두 사람이 함께 눌러도 먼저 받은 사람의 것이 그대로 남는다 (2027-01-01). 저장(commit)은 부른 쪽이 한다."""
-    from app import guards
+    """아직 담당이 없는 줄만 내 담당으로 한다: 계정 담당이 없고, 담당 글이 비었거나 내 이름이다. 받은 줄을 돌려준다. 저장(commit)은 부른 쪽이 한다."""
     from app.activity_rows import owner_matches_name
 
     name = (user.name or user.username).strip()
-    taken = []
-    for fu in rows:
-        text = fu.owner or ""
-        empty = not text.strip()
-        if not empty and not owner_matches_name(text, name):
-            continue
-        done = db.execute(update(FollowUp).where(FollowUp.id == fu.id, FollowUp.done.is_(False), FollowUp.owner_user_id.is_(None), FollowUp.owner == text)
-                          .values(owner_user_id=user.id, owner=name if empty else text).execution_options(synchronize_session=False))
-        if done.rowcount:
-            taken.append(fu)
-            remember(db, user, fu, text, None, name if empty else text)
-    for fu in rows:
-        db.expire(fu)
-    for a in {fu.activity_id: fu.activity for fu in taken}.values():  # 바로 고친 줄은 flush 처리기가 못 본다: 활동 기록의 고친 때·사람을 여기서
-        guards.touch(a, user)
-    return taken
+    return take(db, user, [fu for fu in rows if fu.owner_user_id is None and (not (fu.owner or "").strip() or owner_matches_name(fu.owner, name))])
 
 
 def give_back(db: Session, user, rows: Sequence[FollowUp]) -> list[FollowUp]:
