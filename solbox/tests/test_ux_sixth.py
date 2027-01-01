@@ -42,7 +42,7 @@ def test_manual_form_folds_optional_sections(user_client):
     page = user_client.get("/activities/new?manual=1").text
     assert '<details class="formsec" id="summary-sec">' in page
     assert '<details class="formsec" id="needs-sec">' in page
-    assert '<label for="f-raw_text" class="sr-only">' in page, "원문 메모 이름은 펼침 제목과 겹쳐 한 번만 보인다"
+    assert page.count("어떤 이야기를 했나요?") == 1 and "원문 메모" not in page[page.index("<form method"):], "글 칸의 이름은 한 번만 보인다"
 
 
 def test_tab_plus_follows_the_record_on_screen():

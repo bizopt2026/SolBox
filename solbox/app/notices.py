@@ -33,6 +33,15 @@ def _ro(word: str) -> str:
     return "으로"
 
 
+def _activity_created(value: str) -> Notice | None:
+    """활동 기록을 저장한 뒤: 무엇이 함께 담겼는지와 어디를 이어서 보면 되는지."""
+    parts = value.split(".")
+    if len(parts) != 2 or not all(p.isascii() and p.isdecimal() and len(p) <= 4 for p in parts):
+        return None
+    kept = [f"{name} {int(n)}건" for name, n in zip(("할 일", "고객 니즈"), parts) if int(n)]
+    return Notice("ok", f"활동 기록과 {', '.join(kept)}을 저장했어요. 이어서 할 일은 아래에 있어요." if kept else "활동 기록을 저장했어요. 이어서 할 일은 아래에 있어요.")
+
+
 NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     # 만들기·고치기·지우기
     "created": ("ok", "등록했어요."),
@@ -130,9 +139,9 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "review_changed": ("warn", "그 사이 회의록이 바뀌었어요. 다시 읽고 확인함을 눌러 주세요."),
     "memo_batch_none": ("warn", "활동 기록으로 남길 메모를 골라 주세요."),  # 수주 화면의 "프로젝트도 만들기" (클릭 줄이기 2026-12-21)
     # 올리기
-    "intake_uploaded": ("ok", "파일을 올렸어요."),
-    "intake_analyzing": ("ok", "정리를 시작했어요."),
-    "intake_applied": ("ok", "정리안을 저장했어요."),
+    "intake_uploaded": ("ok", "파일을 올렸어요. AI가 다 읽으면 정리안을 보여 드려요."),
+    "intake_analyzing": ("ok", "정리를 시작했어요. 다른 화면에 가도 계속돼요."),
+    "intake_applied": ("ok", "정리안을 저장했어요. 만든 기록은 아래에서 바로 열 수 있어요."),
     "intake_discarded": ("ok", "이 묶음을 버렸어요. 올린 원본 파일은 남아 있어요."),
     "intake_rechecked": ("ok", "다시 확인할 수 있게 풀었어요."),
     "cards_read": ("ok", "명함 파일을 읽었어요. AI는 쓰지 않았어요. 아래 정리안을 확인한 뒤 저장해 주세요."),
@@ -416,6 +425,7 @@ PARAM_NOTICES: dict[str, Callable[[str], Notice | None]] = {
     "fu_mine_n": lambda v: Notice("ok", f"후속 조치 {int(v)}건을 내 담당으로 받았어요.") if v.isascii() and v.isdecimal() and 0 < len(v) <= 4 else None,  # 홈 비평 2026-12-04 F7: 몇 건인지 말한다
     "direction_linked": lambda v: Notice("ok", f"방향을 골랐어요. 이 방향의 솔루션 {int(v)}개를 이어진 영업기회의 검토 솔루션에 더했어요.") if v.isascii() and v.isdecimal() and 0 < len(v) <= 4 and int(v) else None,
     "needs_joined": lambda v: Notice("ok", f"고객 니즈 {int(v)}건을 이 고객에 이었어요. 영업기회로 묶을 수 있어요.") if v.isascii() and v.isdecimal() and 0 < len(v) <= 4 else None,
+    "activity_created": lambda v: _activity_created(v),  # 활동 기록 쓰기 (입력 쉽게 3): 할 일 수.니즈 수
     "need_attached": lambda v: Notice("ok", f"니즈 {int(v)}건을 영업기회에 붙였어요.") if v.isascii() and v.isdecimal() and 0 < len(v) <= 4 else None,  # 활동 기록 상세의 "붙이기" (2027-01-01)
     "opp_win": _win_notice,
     "stage_undone": _undone_notice("stage"),

@@ -1,6 +1,6 @@
 {# 정리하지 못한 파일 카드 (저장하지 않는다). 컨텍스트: card #}
 {% from "_macros.html" import plan_head, plan_meta, pill %}
-<section class="card plan-item boxed" id="item-{{ card.item.key }}">
+<section class="plan-item" id="item-{{ card.item.key }}">
   {{ plan_head(card) }}
   {% if card.item.from_cards %}
   <p class="plan-reason"><strong>왜 못 넣었나</strong> {{ card.item.reason }}</p>

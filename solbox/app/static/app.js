@@ -239,10 +239,6 @@
       var box = chip && chip.parentElement;
       if (chip) chip.remove();
       if (box && !box.querySelector(".chip")) box.remove();
-      if (param === "customer_id") {
-        var swap = document.querySelector(".cust-swap");
-        if (swap) { swap.hidden = false; swap.disabled = false; var sel = swap.querySelector("select"); if (sel) sel.focus(); }
-      }
     });
   });
 
@@ -284,8 +280,6 @@
     });
     sel.addEventListener("change", sync);
     sync();
-    var more = sel.closest("details.cust-more");  // 칩에 없는 고객이 골라져 있으면 (오류로 다시 그린 화면) 접힌 칸을 편다
-    if (more && sel.value && !Array.prototype.some.call(chips, function (c) { return c.getAttribute("data-cust") === sel.value; })) more.open = true;
   })();
   // 메모 칸은 쓰는 만큼 늘어난다 (화면 높이의 60% 까지, 5차 F9)
   (function () {
@@ -807,6 +801,7 @@
   initSlideForms(document);
 
   // 리서치 상세: 모두 펼치기/접기, 분야 탭
+  document.querySelectorAll(".plan-all").forEach(function (d) { d.hidden = false; }); // 안의 버튼이 스크립트로만 움직인다
   document.querySelectorAll(".toggle-all").forEach(function (box) {
     box.hidden = false;
     box.addEventListener("click", function (e) {
@@ -856,8 +851,8 @@
       var total = parseInt(planBar.dataset.total, 10) || 0;
       var skipped = planForm.querySelectorAll(".plan-skip input:checked").length;
       var saved = total - skipped;
-      planBar.querySelector("[data-save-button]").textContent = "이대로 저장 (" + saved + "건)";
-      planBar.querySelector("[data-save-count]").textContent = saved + "건 저장" + (skipped ? " · " + skipped + "건 제외" : "");
+      document.querySelectorAll("[data-save-button]").forEach(function (b) { b.textContent = saved + "건 저장하기"; });
+      planBar.querySelector("[data-save-count]").textContent = skipped ? saved + "건 저장 · " + skipped + "건 제외" : "";
     };
     var markSkipped = function () {
       planForm.querySelectorAll(".plan-item").forEach(function (card) {
