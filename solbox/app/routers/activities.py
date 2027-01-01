@@ -906,14 +906,10 @@ def bulk_follow_ups(
     rows = list(db.scalars(select(FollowUp).where(FollowUp.id.in_(real_ids(ids)[:500]), FollowUp.done.is_(False)))) if ids and action in ("done", "mine", "unmine") else []
     rows = visibility.visible_rows(db, user, rows)  # 볼 수 없는 할 일(다른 팀 활동 기록의 것)은 번호가 와도 건드리지 않는다 (2026-12-15 검토)
     if action == "unmine":
-        rows = [fu for fu in rows if fu.owner_user_id == user.id]
+        rows = fu_lib.give_back(db, user, rows, blank)  # 아직 내 것인 줄만
+        db.commit()
         if not rows:
             return notices.redirect(back, "fu_mine_none")
-        for fu in rows:
-            fu.owner_user_id = None
-            if fu.id in blank:
-                fu.owner = ""
-        db.commit()
         for a in {fu.activity.id: fu.activity for fu in rows}.values():
             mirror.sync(a)
         return notices.redirect(back, "fu_unmine")
