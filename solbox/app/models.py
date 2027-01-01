@@ -87,7 +87,7 @@ proposal_solutions = Table(
     Column("solution_id", ForeignKey("solutions.id", ondelete="CASCADE"), primary_key=True),
 )
 
-# 다수 고객 제안 (베타 W): 제안 건에 붙인 등록된 고객들 (0..n). 진행 상태는 고객별로 따로 두지 않는다.
+# 여러 고객 제안 (베타 W): 제안 건에 붙인 등록된 고객들 (0..n). 진행 상태는 고객별로 따로 두지 않는다.
 proposal_customers = Table(
     "proposal_customers",
     Base.metadata,
@@ -212,7 +212,7 @@ class Customer(Stamped, Origin, Base):
 
     projects: Mapped[list[Project]] = relationship(back_populates="customer")
     proposals: Mapped[list[Proposal]] = relationship(back_populates="customer")
-    group_proposals: Mapped[list[Proposal]] = relationship(secondary=proposal_customers, back_populates="group_customers")  # 붙은 다수 고객 제안 건
+    group_proposals: Mapped[list[Proposal]] = relationship(secondary=proposal_customers, back_populates="group_customers")  # 붙은 여러 고객 제안 건
     opportunities: Mapped[list[Opportunity]] = relationship(back_populates="customer")
     partner: Mapped[Partner | None] = relationship(back_populates="customer", uselist=False)
     contacts: Mapped[list[Contact]] = relationship(back_populates="customer", passive_deletes=True, order_by="Contact.id")
@@ -326,7 +326,7 @@ class BM(Stamped, Base):
     solutions: Mapped[list[Solution]] = relationship(secondary=bm_solutions, back_populates="bms")
     projects: Mapped[list[Project]] = relationship(back_populates="bm")
     opportunities: Mapped[list[Opportunity]] = relationship(back_populates="bm")
-    proposals: Mapped[list[Proposal]] = relationship(back_populates="bm")  # 신규 사업으로 삼은 다수 고객 제안 건
+    proposals: Mapped[list[Proposal]] = relationship(back_populates="bm")  # 신규 사업으로 삼은 여러 고객 제안 건
     initiatives: Mapped[list[Initiative]] = relationship(secondary="initiative_bms", back_populates="bms", order_by="Initiative.id")  # R55
     changes: Mapped[list[BMChange]] = relationship(
         back_populates="bm", cascade="all, delete-orphan", passive_deletes=True, order_by="BMChange.id")
@@ -959,7 +959,7 @@ class Proposal(Stamped, Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     title: Mapped[str] = mapped_column(String, default="")
-    # 특정 고객 제안(target_kind='customer')은 고객이 필수이고, 다수 고객 제안(target_kind='group')은 고객이 비고 group_name 이 필수다 (응용 수준 규칙: app/proposals.py).
+    # 특정 고객 제안(target_kind='customer')은 고객이 필수이고, 여러 고객 제안(target_kind='group')은 고객이 비고 group_name 이 필수다 (응용 수준 규칙: app/proposals.py).
     # 옛 DB 의 NOT NULL 은 app/migrate.py 의 표 다시 만들기로 풀었다.
     customer_id: Mapped[int | None] = mapped_column(ForeignKey("customers.id"), nullable=True)
     project_id: Mapped[int | None] = mapped_column("business_id", ForeignKey("businesses.id"), nullable=True)
@@ -978,9 +978,9 @@ class Proposal(Stamped, Base):
     deck_quality: Mapped[list | None] = mapped_column(JSON, nullable=True)  # 마지막으로 만든 고객용 파일의 품질 검사 결과 (`deck_gates`). 옛 제안 건·검사 실패는 비어 있다
     active_job_id: Mapped[int | None] = mapped_column(ForeignKey("ai_jobs.id"), nullable=True)
     chat_from_id: Mapped[int | None] = mapped_column(Integer, nullable=True)  # 이 번호 이하의 대화는 현재 방향의 것이 아니다
-    target_kind: Mapped[str] = mapped_column(String, default=ontology.PROPOSAL_TARGET_DEFAULT)  # customer(특정 고객) / group(다수 고객). 만든 뒤 바꾸지 않는다
-    group_name: Mapped[str] = mapped_column(String, default="")  # 다수 고객 제안의 대상 그룹 이름 (예: 전국 지자체)
-    bm_id: Mapped[int | None] = mapped_column(ForeignKey("bms.id", ondelete="SET NULL"), nullable=True)  # 다수 고객 제안의 신규 사업 (BM)
+    target_kind: Mapped[str] = mapped_column(String, default=ontology.PROPOSAL_TARGET_DEFAULT)  # customer(특정 고객) / group(여러 고객). 만든 뒤 바꾸지 않는다
+    group_name: Mapped[str] = mapped_column(String, default="")  # 여러 고객 제안의 대상 그룹 이름 (예: 전국 지자체)
+    bm_id: Mapped[int | None] = mapped_column(ForeignKey("bms.id", ondelete="SET NULL"), nullable=True)  # 여러 고객 제안의 신규 사업 (BM)
     business_types: Mapped[str] = mapped_column(String, default="")  # 검토 사업방식 (0..3, 쉼표로 이은 코드). 만들 때 영업기회·BM 에서 가져오고 바꿀 수 있다. 베타 Y
     feasibility_done_on: Mapped[date | None] = mapped_column(Date, nullable=True)  # 사업성 검토 완료일 ('27 목표 제안사업 기획 건수, app/goals.py)
 

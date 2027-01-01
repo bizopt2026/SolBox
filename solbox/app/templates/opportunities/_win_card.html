@@ -14,7 +14,7 @@
         {% elif t.code == "amount" %}
         <p class="win-value" id="amount-note">{{ t.detail }}{% for c in t.records %}{{ " ·" if not loop.first }} <a href="/contracts/{{ c.id }}">{{ "계약 보기" if t.records | length == 1 else c.name }}</a>{% endfor %}</p>
         {% elif t.code == "contract" %}
-        <p class="win-value">{% if t.done %}{% for c in t.records %}<a href="/contracts/{{ c.id }}">{{ c.name }}</a>{{ ", " if not loop.last }}{% endfor %}{% else %}올리면 AI가 기본 항목을 채워요. <a href="/contracts/new?opportunity_id={{ opp.id }}">직접 입력</a>할 수도 있어요.{% endif %}</p>
+        <p class="win-value">{% if t.done %}{% for c in t.records %}<a href="/contracts/{{ c.id }}">{{ c.name }}</a>{{ ", " if not loop.last }}{% endfor %}{% else %}올리면 AI가 기본 항목을 채워요. <a href="/contracts/new?opportunity_id={{ opp.id }}">직접 적기</a>할 수도 있어요.{% endif %}</p>
         {% else %}
         <p class="win-value">{% if t.done %}{% for p in t.records %}<a href="/projects/{{ p.id }}">{{ p.name }}</a>{% endfor %}{% else %}새로 만들거나 있던 {{ josa(ont.label("project"), "을/를") }} 이어요.{% endif %}</p>
         {% endif %}

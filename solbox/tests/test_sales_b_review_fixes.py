@@ -45,7 +45,7 @@ def test_enqueue_lock_failure_does_not_hide_saved_activity(user_client, db, monk
     monkeypatch.setattr("app.opportunity_ai.request_review", busy)
     r = user_client.post("/activities", data={"kind": "meeting", "date": "2026-11-20", "title": "잠금", "raw_text": "r", "summary_md": "",
                                               "opportunity_ids": [str(o.id)]}, follow_redirects=False)
-    assert r.status_code == 303 and "notice=created" in r.headers["location"]
+    assert r.status_code == 303 and "notice=activity_created" in r.headers["location"]
     assert db.scalar(select(Activity).where(Activity.title == "잠금")) is not None
 
 

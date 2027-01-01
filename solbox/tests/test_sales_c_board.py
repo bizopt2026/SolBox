@@ -38,7 +38,7 @@ def test_board_columns_totals_and_order(user_client, db):
     disc = _col(page, "discovery")
     assert "2건" in disc and "4억" in disc and disc.index("발굴B") < disc.index("발굴A")  # 다음 할 일 빠른 순
     prop = _col(page, "proposing")
-    assert "제안C" in prop and "금액 없음 1" in prop and "수주F" not in prop
+    assert "제안C" in prop and prop.count(">금액 없음<") == 2 and "수주F" not in prop
     assert "협상D" in _col(page, "negotiating") and "12억" in _col(page, "negotiating")
     closed = page.split('class="board-closed"')[1].split("</aside>")[0]
     assert "수주F" in closed and "관계·신뢰" in closed

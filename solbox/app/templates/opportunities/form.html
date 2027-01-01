@@ -1,12 +1,12 @@
 {% extends "base.html" %}
-{% from "_macros.html" import page_header, form_error, text_field, select_field, field_shell, check_picker, save_bar, rev_fields, form_token, dup_warning, bt_picker, later, known %}
+{% from "_macros.html" import page_header, form_error, text_field, select_field, field_shell, check_picker, save_bar, rev_fields, form_token, dup_warning, bt_picker, later, known, fold %}
 {% from "_new_customer.html" import customer_row, known_customer %}
 {% block title %}{{ ont.label("opportunity") }} {{ "수정" if opp else "만들기" }}{% endblock %}
 {% block content %}
 {% set label = ont.label("opportunity") %}
 {{ page_header(label ~ " " ~ ("수정" if opp else "만들기"), crumbs=ui.crumbs("opportunity", opp.name if opp else none, ("/opportunities/" ~ opp.id) if opp else none, "수정" if opp else "만들기"), sub=(opp.name if opp else none)) }}
 {{ form_error(error) }}
-<form method="post" action="{{ "/opportunities/" ~ opp.id if opp else "/opportunities" }}" class="form-page{{ "" if opp else " ask" }}">
+<form method="post" action="{{ "/opportunities/" ~ opp.id if opp else "/opportunities" }}" class="form-page ask">
   {% if opp %}{{ rev_fields(opp, conflict, "/opportunities/" ~ opp.id) }}{% else %}{{ form_token() }}{% endif %}
   {% if source %}{# 다른 기록에서 만들기 (app/opportunity_sources.py): 저장하면 그 기록과 이어진다 #}<input type="hidden" name="{{ source.param }}" value="{{ source.id }}">
   <p class="from-note">{{ source.label }} <a href="{{ source.url }}">{{ source.name }}</a>의 내용으로 채웠어요. 만들면 이 {{ josa(source.label, "와/과") }} 이어져요.</p>
@@ -18,10 +18,31 @@
     <p class="dup-acts"><a class="button" href="/opportunities/{{ opp.id }}">그만두기</a> <button type="submit" name="confirm_hand" value="1" class="primary">{{ handover }}님에게 넘기기</button></p>
   </div>{% endif %}
   {% if opp %}
-  <section class="card boxed">
-    <h2>기본 정보</h2>
+  {# 고치기는 자주 고치는 다섯 칸(금액, 수주일, 다음 할 일, 날짜, 담당)만 보이고, 나머지는 값을 말하는 접힌 줄이다 (입력 쉽게 2). 접혀 있어도 모두 보내므로 저장해도 값이 지워지지 않는다 #}
+  {% set seen = conflict is not none or duplicate %}
+  {% set cust = namespace(name="") %}{% for c in customers if c.id | string == form.customer_id | string %}{% set cust.name = c.name %}{% endfor %}
+  {% set bm = namespace(name="") %}{% for b in bms if form.bm_id and b.id | string == form.bm_id | string %}{% set bm.name = b.pick_label %}{% endfor %}
+  {% set picked_needs = needs | selectattr("id", "in", form.need_ids or []) | list | length %}{% set picked_sols = solutions | selectattr("id", "in", form.solution_ids or []) | list | length %}{% set picked_people = contact_options | selectattr("id", "in", form.contact_ids or []) | list | length %}
+  <div id="progress" class="stack">
+    <input type="hidden" name="progress" value="1">
     <div class="fgrid">
-      {{ text_field(ont.prop("opportunity", "name"), "name", form.name, required=true, native_required=true, wide=true, error=error) }}
+      {{ text_field(ont.prop("opportunity", "amount"), "amount", form.amount, error=error, help="3.5억, 5천만, 350000000 처럼 적어요.", placeholder="예: 3.5억") }}
+      {{ text_field(ont.prop("opportunity", "expected_close"), "expected_close", form.expected_close, type="date", error=error) }}
+      {{ text_field(ont.prop("opportunity", "next_step"), "next_step", form.next_step, error=error, placeholder="예: 수정 견적 회신") }}
+      {{ text_field(ont.prop("opportunity", "next_step_due"), "next_step_due", form.next_step_due, type="date", error=error) }}
+      {% call(err) field_shell(ont.prop("opportunity", "owner"), "owner_user_id", error=error) %}
+      <select id="f-owner_user_id" name="owner_user_id"{% if err %} aria-invalid="true" aria-describedby="e-owner_user_id"{% endif %}>
+        <option value="">담당 없음</option>
+        {% for group, members in owners %}<optgroup label="{{ group }}">
+          {% for u in members %}<option value="{{ u.id }}"{{ " selected" if form.owner_user_id | string == u.id | string }}>{{ u.name or u.username }}{% if not u.is_active %} (사용 중지){% endif %}</option>{% endfor %}
+        </optgroup>{% endfor %}
+      </select>
+      {% endcall %}
+    </div>
+  </div>
+  {% set basic %}
+    <div class="fgrid">
+      {{ text_field(ont.prop("opportunity", "name"), "name", form.name, required=true, wide=true, error=error) }}
       {% set copts = [("", "선택해 주세요")] %}{% for c in customers %}{% set _ = copts.append((c.id, c.name)) %}{% endfor %}
       {{ select_field(ont.prop("opportunity", "customer"), "customer_id", copts, form.customer_id, required=true, error=error) }}
       {% set bopts = [("", "선택 안 함")] %}{% for b in bms %}{% set _ = bopts.append((b.id, b.pick_label)) %}{% endfor %}
@@ -29,42 +50,11 @@
       <div class="wide">{{ bt_picker(form.business_types or [], ont.prop("opportunity", "business_types"), none, error, help="이 영업기회에서 고객과 검토하는 사업방식이에요. 제안 건을 만들 때 기본값으로 이어져요.") }}</div>
       {{ text_field(ont.prop("opportunity", "memo"), "memo", form.memo, rows=3) }}
     </div>
-  </section>
-  <section class="card boxed" id="progress">
-    <h2>진행</h2>
-    <input type="hidden" name="progress" value="1">
-    <div class="fgrid">
-      {{ text_field(ont.prop("opportunity", "amount"), "amount", form.amount, error=error, help="3.5억, 5천만, 350000000 처럼 적어요.", placeholder="예: 3.5억") }}
-      {{ text_field(ont.prop("opportunity", "expected_close"), "expected_close", form.expected_close, type="date", error=error) }}
-      {% call(err) field_shell(ont.prop("opportunity", "owner"), "owner_user_id", help="팀별로 묶여 있어요. 새로 만들면 만든 사람이 담당이에요.", error=error) %}
-      <select id="f-owner_user_id" name="owner_user_id"{% if err %} aria-invalid="true" aria-describedby="e-owner_user_id"{% else %} aria-describedby="h-owner_user_id"{% endif %}>
-        <option value="">담당 없음</option>
-        {% for group, members in owners %}<optgroup label="{{ group }}">
-          {% for u in members %}<option value="{{ u.id }}"{{ " selected" if form.owner_user_id | string == u.id | string }}>{{ u.name or u.username }}{% if not u.is_active %} (사용 중지){% endif %}</option>{% endfor %}
-        </optgroup>{% endfor %}
-      </select>
-      {% endcall %}
-      <div class="fld" aria-hidden="true"></div>
-      {{ text_field(ont.prop("opportunity", "next_step"), "next_step", form.next_step, error=error, placeholder="예: 수정 견적 회신") }}
-      {{ text_field(ont.prop("opportunity", "next_step_due"), "next_step_due", form.next_step_due, type="date", error=error) }}
-    </div>
-  </section>
-  {% if opp %}<section class="card boxed" id="win">
-    <h2>수주 확정 (품의 결재)</h2>
-    <input type="hidden" name="win" value="1">
-    <p class="muted help">{{ ont.GOAL_METRIC_RULES.won }}</p>
-    <div class="fgrid">
-      {{ text_field(ont.prop("opportunity", "won_approved_on"), "won_approved_on", form.won_approved_on, type="date", error=error, help="수주 품의가 결재된 날이에요. 이 날짜가 있어야 '27 목표 수주 실적에 들어가요.") }}
-      {{ text_field(ont.prop("opportunity", "won_amount"), "won_amount", form.won_amount, error=error, help="품의에 적힌 금액이에요. 3.5억, 5천만 처럼 적어요.", placeholder="예: 3.5억") }}
-      {{ text_field(ont.prop("opportunity", "won_approval_ref"), "won_approval_ref", form.won_approval_ref, error=error, placeholder="예: 품의 번호", wide=true) }}
-      {% call(err) field_shell(ont.prop("opportunity", "joint_win"), "joint_win", help="다른 곳과 함께 수주했으면 체크해요. 금액은 나누지 않고 모두 실적에 넣어요.", error=error) %}
-      <label class="check"><input id="f-joint_win" type="checkbox" name="joint_win" value="on"{% if form.joint_win %} checked{% endif %}{% if err %} aria-invalid="true" aria-describedby="e-joint_win"{% else %} aria-describedby="h-joint_win"{% endif %}> 공동 수주예요</label>
-      {% endcall %}
-      {{ text_field(ont.prop("opportunity", "joint_with"), "joint_with", form.joint_with, error=error, placeholder="예: 함께한 팀이나 회사") }}
-    </div>
-  </section>{% endif %}
-  <section class="card boxed">
-    <h2>연결</h2>
+  {% endset %}
+  <div class="folds">
+  {{ fold("기본 정보", "이름 · 고객 · " ~ ont.label("bm") ~ " · 사업방식 · 메모", basic, ["이름 " ~ form.name if form.name else "", "고객 " ~ cust.name if cust.name else "", ont.label("bm") ~ " " ~ bm.name if bm.name else "",
+    "사업방식 " ~ (form.business_types | length) ~ "개" if form.business_types else "", "메모" if form.memo else ""] | select | list, ("name", "customer_id", "bm_id", "business_types", "memo"), error, open=seen, id="basic") }}
+  {% set links %}
     <div class="fgrid">
       <div class="wide">
         {{ check_picker("need_ids", "묶을 " ~ ont.label("customer_need"), needs, form.need_ids) }}
@@ -77,7 +67,26 @@
         {{ check_picker("contact_ids", ont.prop("opportunity", "contacts"), contact_options, form.contact_ids or []) }}
         <p class="muted help picker-hint">이 고객의 담당자만 고를 수 있어요.{% if customer %} 담당자는 <a href="/customers/{{ customer.id }}#contacts">고객 상세</a>에서 더해요.{% endif %} 고객을 바꾸면 다른 고객의 담당자 연결은 풀려요.</p></div>
     </div>
-  </section>
+  {% endset %}
+  {{ fold("이어진 것", "고객 니즈 · 솔루션 · 담당자", links, ["고객 니즈 " ~ picked_needs ~ "건" if picked_needs else "", "솔루션 " ~ picked_sols ~ "개" if picked_sols else "", "담당자 " ~ picked_people ~ "명" if picked_people else ""] | select | list,
+    ("need_ids", "solution_ids", "contact_ids"), error, open=seen or more, id="links") }}
+  {% set won %}
+    <input type="hidden" name="win" value="1">
+    <p class="muted help">{{ ont.GOAL_METRIC_RULES.won }}</p>
+    <div class="fgrid">
+      {{ text_field(ont.prop("opportunity", "won_approved_on"), "won_approved_on", form.won_approved_on, type="date", error=error, help="수주 품의가 결재된 날이에요. 이 날짜가 있어야 '27 목표 수주 실적에 들어가요.") }}
+      {{ text_field(ont.prop("opportunity", "won_amount"), "won_amount", form.won_amount, error=error, help="품의에 적힌 금액이에요. 3.5억, 5천만 처럼 적어요.", placeholder="예: 3.5억") }}
+      {{ text_field(ont.prop("opportunity", "won_approval_ref"), "won_approval_ref", form.won_approval_ref, error=error, placeholder="예: 품의 번호", wide=true) }}
+      {% call(err) field_shell(ont.prop("opportunity", "joint_win"), "joint_win", help="다른 곳과 함께 수주했으면 체크해요. 금액은 나누지 않고 모두 실적에 넣어요.", error=error) %}
+      <label class="check"><input id="f-joint_win" type="checkbox" name="joint_win" value="on"{% if form.joint_win %} checked{% endif %}{% if err %} aria-invalid="true" aria-describedby="e-joint_win"{% else %} aria-describedby="h-joint_win"{% endif %}> 공동 수주예요</label>
+      {% endcall %}
+      {{ text_field(ont.prop("opportunity", "joint_with"), "joint_with", form.joint_with, error=error, placeholder="예: 함께한 팀이나 회사") }}
+    </div>
+  {% endset %}
+  {{ fold("수주 확정 (품의 결재)", "품의 결재일 · 수주 금액 · 품의 근거 · 공동 수주", won, ["결재일 " ~ form.won_approved_on if form.won_approved_on else "", "금액 " ~ form.won_amount if form.won_amount else "", "품의 근거" if form.won_approval_ref else "",
+    "공동 수주" if form.joint_win else ""] | select | list, ("won_approved_on", "won_amount", "won_approval_ref", "joint_win", "joint_with"), error, open=seen, id="win") }}
+  </div>
+  <p class="after-save">저장하면 {{ label }} 화면으로 돌아가요.</p>
   {% else %}
   {# 만들기는 이름(과 모르는 고객)만 묻는다. 열고 온 고객과 담당(나)은 글로 보이고, 나머지는 "나중에 채워도 돼요" 에 접는다. 공고·본부 건·니즈·제안에서 와서 채워진 값은 접힌 줄에 한 줄로 말한다.
      접힌 칸에 오류가 있거나 니즈를 불러온 뒤에만 펴서 연다 (입력 쉽게 2027-01-01) #}

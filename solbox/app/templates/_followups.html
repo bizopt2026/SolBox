@@ -9,8 +9,8 @@
   {% if dismiss %}<a class="flash-x" href="{{ dismiss }}" aria-label="알림 닫기">닫기</a>{% endif %}{# 되돌리기가 있는 알림은 모두 닫기도 (6차 비평 F22) #}
 </div>{% endif %}{% endmacro %}
 
-{# "내 담당으로 받기" 뒤 되돌리기 (홈 비평 2026-12-04 F7): 결과 알림이 있을 때만. 스크립트가 있으면 알림 안으로 옮겨진다 (data-flash-undo) #}
-{% macro fu_taken_undo(tu, flash) %}{% if tu and flash %}<form method="post" action="/follow-ups/bulk" class="inline-form stage-undo" data-flash-undo>{% for i in tu.ids %}<input type="hidden" name="ids" value="{{ i }}">{% endfor %}{% for i in tu.blank %}<input type="hidden" name="blank" value="{{ i }}">{% endfor %}<input type="hidden" name="action" value="unmine"><span class="muted">방금 {{ tu.ids | length }}건을 내 담당으로 받았어요.</span> <button type="submit" class="linklike">되돌리기</button></form>{% endif %}{% endmacro %}
+{# "내 담당으로 받기" 뒤 되돌리기 (홈 비평 2026-12-04 F7): 결과 알림 안에 그린다 (`base.html` 의 .flash, 화면이 `taken_undo` 를 건넬 때). 받은 건수는 알림이 이미 말한다 #}
+{% macro fu_taken_undo(tu) %}<form method="post" action="/follow-ups/bulk" class="inline-form flash-undo">{% for i in tu.ids %}<input type="hidden" name="ids" value="{{ i }}">{% endfor %}{% for i in tu.blank %}<input type="hidden" name="blank" value="{{ i }}">{% endfor %}<input type="hidden" name="action" value="unmine"><button type="submit" class="linklike">되돌리기</button></form>{% endmacro %}
 
 {% macro fu_item(f, show_customers=false, bulk_mine=false, show_source=true, pick=false, taken=(), me=none) %}{# me: 지금 사용자 번호. 내 줄은 "담당 나"로 (F18) #}{# taken: 홈 "가져오기" 띠가 이미 받는 줄 번호 — 그 줄에는 버튼·배지를 다시 두지 않는다 (6차 F7) #}{# pick: 목록의 "여러 개 고르기"용 체크 (바깥 폼 fu-bulk 에 속한다, 펼쳤을 때만 보인다) #}{# bulk_mine: 담당 칸이 빈 줄은 카드 머리의 "모두 내 할 일로" 한 번으로 받으므로 줄마다 버튼을 두지 않는다 (홈) #}
 <li class="fu{{ ' is-done' if f.done }}" id="fu-{{ f.id }}">{# 완료 표시 뒤 스크립트 없이도 이 줄로 돌아온다 (홈 비평 2026-12-04 F4) #}{% if pick %}<label class="fu-pick"><input type="checkbox" name="ids" value="{{ f.id }}" form="fu-bulk"><span class="sr-only">고르기: {{ f.task }}</span></label>{% endif %}

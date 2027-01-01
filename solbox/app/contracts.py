@@ -26,7 +26,7 @@ from datetime import date, datetime, timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import money, ontology
+from app import money, ontology, visibility
 from app.idparse import parse_id
 from app.models import Contract, Customer, Opportunity, Partner, Project, User
 from app.ui import FieldError
@@ -128,7 +128,7 @@ def form_of(c: Contract | None) -> dict:
     }
 
 
-def parse_form(db: Session, raw: dict, current: Contract | None = None, new_party: bool = False) -> tuple[dict, FieldError | str | None]:
+def parse_form(db: Session, raw: dict, current: Contract | None = None, new_party: bool = False, user: User | None = None) -> tuple[dict, FieldError | str | None]:
     """폼 글 → 저장할 값과 오류. 값은 글 그대로도 돌려줘 오류 화면이 쓴 값을 다시 채운다 (`raw` 에 덧붙인다)."""
     v: dict = {}
     name = _text(raw.get("name"), NAME_MAX)
@@ -182,6 +182,8 @@ def parse_form(db: Session, raw: dict, current: Contract | None = None, new_part
         pid = parse_id(parent)
         if pid is None or db.get(Contract, pid) is None or (current is not None and pid == current.id):
             return v, BAD_PARENT
+        if user is not None and pid != (current.parent_id if current is not None else None) and not visibility.sees(db, user, db.get(Contract, pid)):
+            return v, BAD_PARENT  # 목록에서 고를 수 있던 계약만 잇는다 (전에 이어져 있던 것을 그대로 저장하는 것은 된다)
         v["parent_id"] = pid
     else:
         v["parent_id"] = None
