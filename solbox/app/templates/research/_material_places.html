@@ -1,0 +1,8 @@
+{# 리서치 자료 하나의 쓰인 곳과 나온 조사: 한눈판 미리보기(_material_body.html)와 상세의 오른쪽 단이 함께 쓴다. 값: uses, wins, found, s #}
+<h3>쓰인 곳{% if uses %} {{ uses | length }}{% endif %}</h3>
+{% if uses %}<ul class="r-from">{% for u in uses %}<li><span class="r-ut">{{ u.label }}</span>{% if u.name %}{% if u.href %}<a href="{{ u.href }}">{{ u.name }}</a>{% else %}{{ u.name }}{% endif %}{% else %}<span class="muted">다른 팀 기록</span>{% endif %} <small class="muted">{{ "AI가 근거로 인용" if u.by == "ai" else "붙여 둠" }}{% if u.where %} · {{ u.where }}{% endif %}</small></li>{% endfor %}</ul>
+{% else %}<p class="muted r-no">아직 쓰인 곳이 없어요.</p>{% endif %}
+{% include "research/_wins.html" %}
+<h3>나온 조사</h3>
+{% if found %}<ul class="r-from">{% for f in found %}<li>{% if f.url %}<a href="{{ f.url }}">{{ kdate(f.day) }} {{ f.run_name }}</a>{% else %}<span class="muted">삭제된 조사{% if f.day %} ({{ kdate(f.day) }}){% endif %}</span>{% endif %} <span class="muted">{{ f.area_short }}</span></li>{% endfor %}</ul>
+{% else %}<p class="muted r-no">{{ "삭제된 조사" if s.origin_type == ont.ORIGIN_RESEARCH else "조사 기록이 남아 있지 않아요." }}</p>{% endif %}

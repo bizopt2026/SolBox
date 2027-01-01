@@ -320,7 +320,7 @@ def test_detail_main_column_carries_the_relation_cards(user_client, db, path):
 
     obj = _make(db, 1)["/" + path]
     html = user_client.get(f"/{path}/{obj.id}").text
-    main = re.search(r'<div class="dmain">.*?<aside', html, re.S).group(0)
+    main = re.search(r'<div class="dmain">.*?(<aside|id="more")', html, re.S).group(0)
     if path == "customers":  # 고객 상세는 빈 관계 카드를 왼쪽에 늘어놓지 않는다 (8차 비평): 접촉 안내 한 줄 + 옆 칸 카드
         aside = re.search(r'<aside class="daside".*?</aside>', html, re.S).group(0)
         assert "아직 접촉 기록이 없어요" in main and 'class="card linked"' in aside and "+ " in html

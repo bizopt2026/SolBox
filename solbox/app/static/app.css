@@ -1567,7 +1567,7 @@ button.chip.starter:hover { background: var(--sunken); }
 .sub-list .li-row .item-act { margin-left: auto; }
 @media (max-width: 600px) { .sub-list .li-row .item-act { min-height: 40px; } }
 
-/* --- 도움말 화면: 업무 흐름 그림, 용어, 이럴 땐 이렇게, 단축키 --- */
+/* --- 도움말 화면: 일이 이어지는 차례, 말 뜻, 화면마다 도움말, 단축키 --- */
 .help-flow .flowrow { display: flex; align-items: flex-start; gap: var(--s3); }
 .help-flow .flow-title { flex: none; width: 44px; padding-top: var(--s2); font-size: var(--fs-small); font-weight: var(--fw-strong); color: var(--ink-3); letter-spacing: 0; }
 .flowline { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--s2) 28px; }
@@ -1595,12 +1595,6 @@ button.chip.starter:hover { background: var(--sunken); }
 .help-sec > summary { min-height: 32px; cursor: pointer; }
 .help-sec > summary h2 { margin: 0; }
 .help-sec[open] > summary { margin-bottom: var(--s3); }
-.faq { list-style: none; margin: 0; padding: 0; }
-.faq > li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s4); padding: var(--s3) 0; border-top: 1px solid var(--line); }
-.faq > li:first-child { border-top: 0; padding-top: 0; }
-.faq-main { flex: 1 1 320px; min-width: 0; }
-.faq h3 { margin: 0 0 var(--s05); font-size: var(--fs-card); }
-.faq p { margin: 0; color: var(--ink-2); word-break: keep-all; }
 .howto details { border: 0; padding: 0; border-bottom: 1px solid var(--line); }
 .howto summary { cursor: pointer; padding: var(--s3) 0; min-height: var(--tap); font-weight: var(--fw-strong); }
 .howto details[open] > summary { border-bottom: 1px solid var(--line); margin-bottom: var(--s3); }
@@ -2368,13 +2362,18 @@ button.danger-fill:hover { background: var(--bad-deep); border-color: var(--bad-
 .theme-reps .muted { margin-left: var(--s15); }
 .snap { margin: var(--s2) 0 0; display: flex; flex-direction: column; gap: var(--s05); font-size: var(--fs-small); } .snap div { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: var(--s2); } .snap dt { color: var(--ink-3); } .snap dd { margin: 0; overflow-wrap: anywhere; } /* 삭제 기록의 칸 값 (2026-12-02) */
 .text-hist .text-was, .text-hist .text-now { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 16em; overflow: auto; padding: var(--s2); border-radius: var(--r-xs); background: var(--sunken); } .text-hist .text-was { color: var(--ink-3); } /* 글 이력 (2026-12-02) */
-/* 도움말 목차·찾기 (UX 2026-12-02 F21): 위에 붙어 있어 찾는 동안 칸이 보인다 */
-.help-toc { position: sticky; top: var(--top-h); z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s35); margin: 0 0 var(--s5); padding: var(--s25) 0; background: var(--surface); border: 0; border-radius: 0; font-size: var(--fs-note); border-bottom: 1px solid var(--line-2); }
-.help-find { flex: 1 1 240px; margin-left: auto; }
-.help-find input { width: 100%; min-height: 36px; }
+/* 도움말의 큰 글과 찾기 칸 (새 모양 2027-01-01) */
+.help-page { max-width: 760px; }
+.help-ask { margin: var(--s5) 0; }
+.help-ask .ns-text { margin: 0 0 var(--s4); }
+.help-find { display: block; } .help-find[hidden] { display: none; }
+.help-find input { width: 100%; min-height: 48px; }
+.help-here { margin-bottom: var(--s5); } .help-here[hidden] { display: none; }
+.help-here-when { margin: 0; color: var(--ink-2); font-weight: var(--fw-strong); }
+.faq-q > p { margin: 0 0 var(--s4); color: var(--ink-2); word-break: keep-all; }
+.howto .faq-q[open] > summary { border-bottom: 0; margin-bottom: 0; }
 .help-find-none { margin: 0 0 var(--s5); }
 [id^="h-"], .howto details { scroll-margin-top: 132px; }
-@media (max-width: 759px) { .help-toc { top: 0; } }
 /* 터치 기기 문구 (UX 2026-12-02 재비평 F19): 마우스가 없으면 "끌어다 놓기"·Ctrl+V 대신 누르기 안내 */
 .for-touch { display: none; }
 @media (pointer: coarse) { .for-mouse { display: none; } .for-touch { display: inline; } }
@@ -2403,8 +2402,7 @@ button.danger-fill:hover { background: var(--bad-deep); border-color: var(--bad-
 .stagebar .step.armed { background: var(--warn-soft); border-color: var(--warn-line); color: var(--warn); font-weight: var(--fw-strong); border-radius: var(--r-sm); }
 .stage-undo { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s15); margin: var(--s15) 0 0; font-size: var(--fs-note); }
 /* 누르기 영역 24px 이상 (3차 비평): 카드 머리·목차·위쪽 상태 같은 단독 링크 */
-.card-head > a, .head-actions a, .help-toc a, a.aistat, .card-head h2 a.badge, .sg-foot a { display: inline-flex; align-items: center; min-height: 28px; }
-.help-toc a { padding: 0 var(--s1); }
+.card-head > a, .head-actions a, a.aistat, .card-head h2 a.badge, .sg-foot a { display: inline-flex; align-items: center; min-height: 28px; }
 /* 접힘 머리 안 제목은 ▶ 표시와 한 줄 (3차 비평) */
 details > summary > h2, details > summary > h3 { display: inline; margin: 0; }
 .help-find-count:empty { display: none; } .help-find-count { margin: 0 0 var(--s3); font-size: var(--fs-note); }
@@ -3416,6 +3414,7 @@ a.fl-v:hover { color: var(--brand); }
 .ki-row small.late { color: var(--bad); font-weight: var(--fw-strong); }
 .ki-row ul { margin: 0; padding: 0; list-style: none; }
 .ki-row li + li { margin-top: var(--s15); }
+.linked .ki-row > dd { white-space: normal; }  /* 공통 dd 는 적힌 줄바꿈을 살린다(pre-wrap). 여기는 목록과 링크뿐이라 틀의 줄바꿈이 빈 줄로 보인다 */
 .ki-row .lk-add { display: inline-block; font-size: var(--fs-note); }
 .ki-row .muted + .lk-add { margin-left: var(--s2); }
 .ki-row ul + .lk-add, .ki-row .lk-more + .lk-add { margin-top: var(--s2); }
@@ -3432,7 +3431,7 @@ a.fl-v:hover { color: var(--brand); }
 .ki-form > input, .ki-form > select { width: 100%; }
 .ki-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
 .detail-look .key-info > .props-blank { margin-top: var(--s3); }
-.ki-edit { display: none; }
+.key-info .card-head > .ki-edit { display: none; }  /* PC 는 제목 줄의 것 하나만 (.card-head > a 가 이기지 않게 범위를 좁힌다) */
 @media (max-width: 759px) {
   .detail-look .page-header.detail .actions { display: none; }
   .key-info .card-head > .ki-edit { display: inline-flex; align-items: center; min-height: var(--tap); margin-block: -10px; }
@@ -3544,3 +3543,28 @@ body:has(.fu-bulk-mode[open]) .fu.todo:has(> .fu-pick) { grid-template-columns: 
   .report-look .ov-check select, .report-look .ov-plan input, .ov-save button, .report-look .ov-foot button { min-height: var(--tap); }
   .ov-from { width: 100%; }
 }
+
+/* ------------------------------------------------------------ 나머지 상세 (2027-01-01, 디자인팀 모양 규칙 7-8): 입찰 공고·본부 영업기회·사업 모델·사업 방향·리서치 자료, 팀 대화 빈 화면. 위 .detail-look 의 줄과 두 단을 그대로 쓴다 */
+.star-btn { display: inline-grid; place-items: center; width: var(--ctl); height: var(--ctl); margin: 0 var(--s1) 0 calc(-1 * var(--s2)); padding: 0; border: 0; background: none; color: var(--ink-3); font-size: 1em; line-height: 1; vertical-align: middle; }
+.star-btn.on { color: var(--brand); }
+.star-btn:hover { background: var(--sunken); }
+.late-check { color: var(--warn); font-weight: var(--fw-strong); }
+.detail-look > .stage-side-now { margin-bottom: var(--gap); }
+.detail-look .dmain > .card.bid-result .help { margin-top: var(--s3); }
+.detail-look .dept-cands > li { min-height: 0; }
+.detail-look .dept-cands + .dept-ai-slot { margin-top: var(--s4); }
+.dept-hints li { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s2); align-items: center; }
+.dept-hints form { margin: 0; }
+.point-name { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s2); align-items: center; margin: 0; }
+.point-name a { color: var(--ink); }
+.dept-ai-slot > .row, .dept-ai-slot .dept-cand-add { align-items: flex-start; }
+.dept-ai-slot .r-write { margin-top: 0; }
+.dept-ai-slot .r-write[open] { flex: 1 1 100%; }
+.detail-look .idea-list > .idea { padding: var(--s4) 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; }
+.detail-look .idea-list > .idea:first-child { border-top: 0; }
+.detail-look .idea-list form { align-self: flex-start; }
+.detail-look .card.linked.r-body > h3:first-child { margin-top: 0; }
+.detail-look .cowork .primary:not(:disabled) { background: var(--surface); border-color: var(--line-2); color: var(--ink); font-weight: var(--fw-mid); }  /* 파란 버튼은 지금 할 일 하나: 아래 AI 대화의 보내기·반영은 보통 버튼 (팀 대화와 같다) */
+.detail-look .cowork .primary:not(:disabled):hover { background: var(--sunken); }
+.t-empty > p { margin: 0 0 var(--s2); }
+.t-no > small { display: block; margin-top: var(--s1); color: var(--ink-3); font-size: var(--fs-small); }

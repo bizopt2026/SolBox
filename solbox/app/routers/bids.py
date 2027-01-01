@@ -14,7 +14,7 @@ from fastapi.responses import Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import aliases, bid_plans, bids, g2b, guards, notices, ui
+from app import aliases, bid_plans, bids, g2b, guards, next_step_sources, notices, ui
 from app.ai.tasks import normalize_name
 from app.db import get_db
 from app.guards import Once, Rev, form_once, rev_form
@@ -131,6 +131,7 @@ def ui_toggle(request: Request, param: str, value: str) -> str:
 def _detail(request: Request, db: Session, user: User, row: BidNotice, status_code: int = 200, conflict=None, memo: str | None = None, error=None):
     mark = _mark(db, user, row.id)
     now = datetime.now()
+    our_opps = made_from(db, user, "bid_notice", row.id)
     result_partner = None
     if row.result:
         result_partner = _existing_partners(db, [{"name": row.result.get("winner") or "", "biz_no": row.result.get("biz_no") or ""}])
@@ -138,7 +139,7 @@ def _detail(request: Request, db: Session, user: User, row: BidNotice, status_co
     return render(request, "bids/detail.html", status_code=status_code, n=row, mark=mark, conflict=conflict, error=error,
                   opened=row.opens_at is not None and row.opens_at < now, plans=bid_plans.plans_for_notice(db, row.no), when_text=bid_plans.when_text, result_missing=bids.result_missing(row, now), result_partner=result_partner,
                   memo=memo if memo is not None else (mark.memo if mark else ""), kinds=g2b.KINDS, eok=eok, price_of=price_of,
-                  memo_max=MEMO_MAX, raw_rows=raw_rows(row), our_opps=made_from(db, user, "bid_notice", row.id), **_cand_ctx(db, row))
+                  memo_max=MEMO_MAX, raw_rows=raw_rows(row), our_opps=our_opps, files=bids.doc_files(row), left=next_step_sources.bid_left(row, now), ns=next_step_sources.for_bid(row, our_opps, now), **_cand_ctx(db, row))
 
 
 def _existing_partners(db: Session, rows: list[dict] | None) -> dict[str, Partner]:

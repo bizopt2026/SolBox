@@ -50,14 +50,14 @@ def test_single_flow(app, user_client, db, settings, fake_claude):
     _sol(db, "보류된 것", stage="hold")
     db.commit()
     page = user_client.get(f"/dept-opportunities/{d.id}").text
-    assert f'action="/dept-opportunities/{d.id}/ai"' in page and "AI 업셀링 포인트" in page
+    assert f'action="/dept-opportunities/{d.id}/ai"' in page and "함께 제안할 것을 찾아요" in page
     r = user_client.post(f"/dept-opportunities/{d.id}/ai", follow_redirects=False)
     assert nloc(r).startswith(f"/dept-opportunities/{d.id}?notice=dept_ai_started")
     db.expire_all()
     job = db.get(AIJob, db.get(DeptOpportunity, d.id).ai_job_id)
     assert job.kind == "dept_opp_upsell" and job.input == {"ids": [d.id]}
     page = user_client.get(f"/dept-opportunities/{d.id}").text
-    assert "AI 업셀링 포인트를 만드는 중" in page and re.search(r'action="/dept-opportunities/%d/ai"[^>]*>\s*<button[^>]*disabled' % d.id, page)
+    assert "AI가 함께 제안할 것을 찾고 있어요" in page and f'action="/dept-opportunities/{d.id}/ai"' not in page  # 찾는 동안에는 버튼이 없다 (새 모양 2027-01-01)
     r = user_client.post(f"/dept-opportunities/{d.id}/ai", follow_redirects=False)
     assert "notice=busy" in nloc(r)  # 진행 중이면 새 작업을 넣지 않는다
 
@@ -106,7 +106,7 @@ def test_apply_drops_hold_or_deleted_solution(user_client, db):
     db.delete(s2)
     db.commit()
     page = user_client.get(f"/dept-opportunities/{d.id}").text
-    assert "곧 보류" not in page.split('id="ai"')[1].split("</section>")[0]  # 보류가 된 솔루션은 초안에 보이지 않는다
+    assert "곧 보류" not in page  # 보류가 된 솔루션은 초안에 보이지 않는다
     assert dept_opps.apply_suggestion(db, d, s1.id) == dept_opps.GONE
     db.commit()
     db.expire_all()
