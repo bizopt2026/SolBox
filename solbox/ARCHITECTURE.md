@@ -274,3 +274,4 @@ flowchart LR
 | 2027-01-01 | `opportunities.stage_cells`·`urgent_key`, 정렬 `urgent`. DB 변경 없음 | 영업기회 목록 새 모양 PR |
 | 2027-01-01 | `proposals.check_progress`(확인할 곳을 세는 한 곳)·`next_open_slide`(다음 확인할 장). 구성안 화면도 `next_step.for_proposals` 의 띠를 쓴다. `outline_check_summary`·`check_summary_text` 는 없앰. 새 주소·DB 변경 없음 | 구성안과 PPT 4점 PR |
 | 2027-01-01 | `relations.without_strip_actions` 가 값이 더 붙은 같은 주소(니즈를 담은 만들기)도 뺌. DB 변경 없음 | 영업기회·고객 상세 덜기 PR |
+| 2027-01-01 | 상세의 단계 길 조각 `_look_stage.html`(솔루션), `solutions/_key_info.html`·`_dept_ai.html`, `contracts/_key_info.html`. DB 변경 없음 | 솔루션·계약 상세 새 모양 PR |
