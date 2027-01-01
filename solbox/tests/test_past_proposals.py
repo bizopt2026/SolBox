@@ -197,7 +197,8 @@ def test_marked_text_of_others_never_reaches_a_prompt_or_the_customer_file(app, 
     text = _deck_text(path)
     assert _clean(text) and "전력비 절감" in text and f"{MARK}고객의 도입 사례" in _deck_text(internal_deck_path(path))
     assert any(x["gate"] == "다른 기록의 이름" for x in p.deck_quality)
-    assert _clean(me.get(f"/proposals/{p.id}/outline.md").text)
+    sent = me.get(f"/proposals/{p.id}/outline/export")
+    assert sent.status_code == 200 and "전력비 절감" in sent.text and _clean(sent.text)
 
 
 @pytest.mark.usefixtures("worker_on")
@@ -279,6 +280,23 @@ def test_remember_drops_what_is_gone_by_then(db, settings):
 ])
 def test_names_are_matched_as_words(text, found):
     assert pp.Names(["주식회사 가온", "다솜정밀"], own=["한빛병원"])(text) is found
+
+
+@pytest.mark.parametrize("own, other, text, found", [
+    ("누리시", "누리시설공단", "누리시설공단의 사례", ["누리시설공단"]), ("누리시", "누리시설공단", "누리시 청사", []), ("누리시", "누리시설공단", "누리시와 누리 시설공단", ["누리 시설공단"]),
+    ("누리시설공단", "누리시", "누리시설공단의 사례", []), ("누리시설공단", "누리시", "누리시설공단과 누리시의 사례", ["누리시"]), ("누리시", "누리시", "누리시 청사", []),
+    ("누리 전력", "전력 다솜", "누리 전력 다솜", ["전력 다솜"]),
+])
+def test_the_longer_name_is_read_where_names_overlap(own, other, text, found):
+    bad = pp.Names([other], own=[own])
+    assert bad.found(text) == found and bad.cut(f"{text}. 전력을 줄입니다.") == ("전력을 줄입니다." if found else f"{text}. 전력을 줄입니다.")
+    out = pp.customer_direction(bad, {"title": text, "summary": text, "solutions": [], "rationale": [], "effects": [text], "needs_check": []})
+    assert not bad(out["title"]) and (out["title"] == text) is (not found) and out["effects"] == ([] if found else [text])
+    assert pp.customer_messages(bad, [("assistant", text)])[0][1] == ("(뺐습니다)" if found else text)
+
+
+def test_only_the_other_name_leaves_the_title():
+    assert pp.Names(["누리시"], own=["누리시설공단"]).without("누리시설공단과 누리시 방식") == "누리시설공단과 방식"
 
 
 def test_own_names_are_never_flagged(db, settings):

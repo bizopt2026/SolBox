@@ -189,8 +189,17 @@ def _pattern(names) -> re.Pattern | None:
     return re.compile(rf"(?<![가-힣A-Za-z0-9])(?:{'|'.join(parts)})", re.I) if parts else None
 
 
+def _each(pattern: re.Pattern, text: str):
+    """겹치는 자리까지 모두 (앞의 이름에 가려 뒤의 이름을 놓치지 않게)."""
+    at = 0
+    while m := pattern.search(text, at):
+        yield m
+        at = m.start() + 1
+
+
 class Names:
-    """참고한 것에서 올 수 있는 다른 기록의 이름. 이 제안 자신의 것(고객, 프로젝트, 영업기회, 솔루션과 그 파트너)은 먼저 지우고 본다."""
+    """참고한 것에서 올 수 있는 다른 기록의 이름. 이 제안 자신의 것(고객, 프로젝트, 영업기회, 솔루션과 그 파트너)은 가리지 않는다.
+    두 이름이 겹치면 긴 쪽으로 읽는다."""
 
     def __init__(self, names=(), own=()):
         self._bad, self._own = _pattern(names), _pattern(own)
@@ -198,14 +207,26 @@ class Names:
     def __bool__(self) -> bool:
         return self._bad is not None
 
-    def found(self, text) -> list[str]:
+    def _spans(self, text: str) -> list[tuple[int, int]]:
+        """다른 기록의 이름이 있는 자리. 이 제안의 이름 안에 온전히 든 것은 뺀다."""
         if self._bad is None:
             return []
+        own = [m.span() for m in _each(self._own, text)] if self._own else []
+        return [(a, b) for a, b in (m.span() for m in _each(self._bad, text)) if not any(x <= a and b <= y for x, y in own)]
+
+    def found(self, text) -> list[str]:
         text = unicodedata.normalize("NFKC", str(text or ""))
-        return list(dict.fromkeys(m.group() for m in self._bad.finditer(self._own.sub(" ", text) if self._own else text)))
+        return list(dict.fromkeys(text[a:b] for a, b in self._spans(text)))
 
     def __call__(self, text) -> bool:
         return bool(self.found(text))
+
+    def without(self, text) -> str:
+        """이름만 지운 글 (제목처럼 통째로 뺄 수 없는 자리)."""
+        text = unicodedata.normalize("NFKC", str(text or ""))
+        for a, b in reversed(self._spans(text)):
+            text = text[:a] + " " + text[b:]
+        return " ".join(text.split())
 
     def cut(self, text) -> str:
         """이름이 든 문장을 뺀 글."""
@@ -348,10 +369,7 @@ def customer_direction(bad: Names, direction: dict) -> dict:
     """구성안을 만드는 AI 에게 줄 방향에서 다른 기록의 이름이 든 문장을 뺀다. 저장된 방향은 바꾸지 않는다."""
     if not bad or not bad("\n".join([*_direction_texts(direction), *map(str, direction.get("needs_check") or [])])):
         return direction
-    title = str(direction.get("title") or "")
-    for n in bad.found(title):
-        title = " ".join(title.replace(n, " ").split())
-    return {**direction, "title": title, "summary": bad.cut(direction.get("summary")),
+    return {**direction, "title": bad.without(direction.get("title")), "summary": bad.cut(direction.get("summary")),
             "solutions": [{**s, "role": bad.cut(s.get("role"))} for s in direction.get("solutions") or []],
             "rationale": [ev for ev in direction.get("rationale") or [] if not bad(ev.get("text"))],
             **{k: [x for x in direction.get(k) or [] if not bad(x)] for k in ("effects", "unverified_effects", "needs_check") if k in direction}}
