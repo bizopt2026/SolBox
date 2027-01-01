@@ -583,14 +583,16 @@ def undo_from(db: Session, opp: Opportunity, prev: str, user_id) -> int | None:
 
 
 def edited_since_stage(db: Session, opp: Opportunity) -> bool:
-    """마지막으로 단계를 바꾼 뒤에 까닭·메모나 수주 확정 칸(결재일·금액·공동 수주)이 바뀌었나.
+    """마지막으로 단계를 바꾼 뒤에 까닭·메모나 수주 확정 칸(결재일·금액·공동 수주)의 값이 달라졌나 (고쳤다가 도로 돌려놓았으면 아니다).
     단계를 되돌리면 이 글은 지워지거나 옛 값으로 바뀌므로, 그 뒤에 누가 고쳤으면 되돌리지 않는다 (2027-01-01)."""
+    from app import history
+
     last = db.scalar(select(OpportunityStageChange.changed_at).where(OpportunityStageChange.opportunity_id == opp.id).order_by(OpportunityStageChange.id.desc()).limit(1))
     if last is None:
         return False
-    return db.scalar(select(OpportunityFieldChange.id).where(
-        OpportunityFieldChange.opportunity_id == opp.id, OpportunityFieldChange.field.in_(("close_reason", *WIN_SMALL_FIELDS)), OpportunityFieldChange.changed_at > last).limit(1)) is not None or \
-        db.scalar(select(TextChange.id).where(TextChange.target_type == "opportunity", TextChange.target_id == opp.id, TextChange.field == "close_note", TextChange.changed_at > last).limit(1)) is not None
+    fields = db.scalars(select(OpportunityFieldChange).where(OpportunityFieldChange.opportunity_id == opp.id, OpportunityFieldChange.field.in_(("close_reason", *WIN_SMALL_FIELDS)), OpportunityFieldChange.changed_at > last)).all()
+    notes = db.scalars(select(TextChange).where(TextChange.target_type == "opportunity", TextChange.target_id == opp.id, TextChange.field == "close_note", TextChange.changed_at > last)).all()
+    return history.differs(fields) or history.differs(notes)
 
 
 def just_left(db: Session, opp: Opportunity, stage: str, user_id) -> tuple[str, str] | None:

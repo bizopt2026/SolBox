@@ -218,3 +218,35 @@ def test_undo_is_shown_and_run_only_for_the_one_who_moved_it(world, mate, db, st
     for change in (str(_last(db, o)), ""):
         r = other.post(f"/opportunities/{o.id}/stage", data={"stage": "negotiating", "undo": "1", "seen": stage, "change": change, "back": back}, follow_redirects=False)
         assert "notice=stage_moved" in r.headers["location"] and _state(db, o)[0] == stage
+
+
+@pytest.mark.parametrize("back", ["", "board"])
+def test_lost_has_an_undo_too(world, mate, db, back):  # noqa: F811
+    """실패로 바꾼 뒤에도 알림 옆에 되돌리기가 있다: 상세와 보드 모두, 바꾼 사람에게만."""
+    me, o = world["me"], _opp(db, world, stage="proposing")
+    url = _win(me, o, stage="lost", reason="price", note="가격 차이", back=back)
+    assert ("undo_id=" in url) is bool(back) and "prev=proposing" in url
+    _, fields = _undo(me.get(url).text)
+    assert fields["stage"] == "proposing" and fields["change"] == str(_last(db, o)) and _undo(mate.get(url).text) is None
+    done = me.post(f"/opportunities/{o.id}/stage", data=fields, follow_redirects=False).headers["location"]
+    assert _state(db, o) == ("proposing", *PLAIN[1:]) and _undo(me.get(done).text) is None
+    again = _win(me, o, stage="lost", reason="price", back=back)
+    assert "prev=" not in _win(me, o, stage="lost", reason="other", back=back)  # 까닭만 고친 저장은 단계를 바꾼 것이 아니다
+    assert _undo(me.get(again).text) is None
+
+
+@pytest.mark.parametrize("with_win", [False, True])
+def test_values_put_back_do_not_block_the_stage(world, mate, db, with_win):  # noqa: F811
+    """수주로 바꾼 뒤 결재일을 적었다가 도로 돌려놓았으면 값이 처음과 같으므로 수주도 되돌릴 수 있다."""
+    me, o = world["me"], _opp(db, world, stage="negotiating")
+    first = {"won_approved_on": "2027-01-04", "won_amount": "3.2억"} if with_win else {}
+    url = _win(me, o, **first)
+    _, fields = _undo(me.get(url).text)
+    start = _state(db, o)
+    later = me.post(f"/opportunities/{o.id}/win-date", data={"won_approved_on": "2027-01-05", "won_amount": "4억"}, follow_redirects=False).headers["location"]
+    assert _undo(me.get(url).text) is None
+    key = re.search(r'action="/opportunities/\d+/win-date"[^>]*>.*?name="undo" value="(\d+)"', me.get(later).text, re.S).group(1)
+    me.post(f"/opportunities/{o.id}/win-date", data={"undo": key})
+    assert _state(db, o) == start and _undo(me.get(url).text)[1] == fields
+    me.post(f"/opportunities/{o.id}/stage", data=fields)
+    assert _state(db, o) == PLAIN

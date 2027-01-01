@@ -4,7 +4,7 @@ import re
 import pytest
 
 from app import notices
-from app.models import CandidateItem, Solution
+from app.models import CandidateItem, Solution, User
 from tests.conftest import make_user, nloc
 from tests.test_research_screen import _all, _material, _pick, _run, _trend
 from tests.test_team_visibility import _login
@@ -120,3 +120,21 @@ def test_empty_or_wrong_item_changes_nothing(user_client, db, item):
     run, _rep, s = _material(user_client, db)
     user_client.post(f"/research/runs/{run.id}/candidate/undo", data={"material_id": s.id, "item": item}, follow_redirects=False)
     assert len(_all(db)) == 1
+
+
+def test_undo_keeps_a_new_name_even_after_i_touched_it_again(user_client, mate, db):
+    """동료가 이름만 고친 것도 고친 것이다: 그 뒤에 내가 그 자료를 다시 만졌어도 지우지 않는다. 이름을 도로 돌려놓았으면 되돌릴 수 있다."""
+    run, rep = _run(db, _trend("작은 설비 원격 점검"))
+    fields = _fields(user_client.get(_pick(user_client, run, rep).headers["location"]).text)
+    s = _all(db)[0]
+    old = s.name
+    _edit(mate, db, s, name="동료가 바꾼 이름")
+    for on in ("1", ""):
+        user_client.post(f"/research/candidates/{s.id}/shelf", data={"on": on})
+    db.expire_all()
+    me = db.query(User).filter_by(username="kim").one()
+    assert _all(db)[0].updated_by_id == me.id
+    back = _undo(user_client, run, fields)
+    assert [x.name for x in _all(db)] == ["동료가 바꾼 이름"] and KEPT in user_client.get(back).text
+    _edit(user_client, db, _all(db)[0], name=old)
+    assert "candidate_unpicked" in _undo(user_client, run, fields) and _all(db) == []

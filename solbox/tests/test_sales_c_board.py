@@ -80,7 +80,7 @@ def test_won_from_board_goes_through_reason_page_and_back(user_client, db):
     assert nloc(r) == f"/opportunities/{o.id}?prev=negotiating&notice=opportunity_stage.won"  # 수주는 마무리할 일이 이어지므로 그 건으로 간다 (2027-01-01)
     lost = rows["발굴A"] if "발굴A" in rows else next(x for x in rows.values() if x.stage == "discovery")
     r = user_client.post(f"/opportunities/{lost.id}/close", data={"stage": "lost", "reason": "price", "back": "board", "qs": "who=mine"}, follow_redirects=False)
-    assert nloc(r) == "/opportunities?view=board&who=mine&notice=opportunity_stage.lost"  # 실패는 보드로
+    assert nloc(r) == f"/opportunities?view=board&who=mine&undo_id={lost.id}&prev=discovery&notice=opportunity_stage.lost"  # 실패는 보드로, 되돌리기와 함께
 
 
 def test_bad_back_or_qs_values_are_ignored(user_client, db):

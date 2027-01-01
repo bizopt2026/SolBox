@@ -16,7 +16,7 @@ from sqlalchemy import and_, func, select, update
 from sqlalchemy.orm import Session, selectinload
 
 from app import candidates, checks, ontology
-from app.models import AIThread, CandidateItem, ResearchReport, ResearchRun, Solution
+from app.models import AIThread, CandidateItem, ResearchReport, ResearchRun, Solution, TextChange
 from app.sources import describe_source
 
 MEMO_MAX = 2000
@@ -287,9 +287,12 @@ def can_unpick(db: Session, material: Solution, report_id: int, item_key: str, u
     """담기를 되돌려도 잃는 것이 없는가: 그 항목으로 만들었고, 그 뒤 고친 글·묶은 것·메모·첨부·이어진 기록이 없고, 솔루션에서 옮겨 온 것이 아니다."""
     if not candidates.is_candidate(material) or (material.origin_type, material.origin_id, material.origin_item) != (ontology.ORIGIN_RESEARCH, report_id, item_key):
         return False
-    from app import materials
+    from app import history, materials
 
     used = materials.use_counts(db, [material.id])
+    written = db.scalars(select(TextChange).where(TextChange.target_type == "solution", TextChange.target_id == material.id)).all()
+    if history.differs(written):  # 이름만 바꾼 것도 고친 것이다. 그 뒤에 내가 또 손댔어도 지우지 않는다
+        return False
     if not still_mine(material, user_id) or added(db, material, seen(db, [material])[material.id]):  # 그 사이 누가 고쳤거나 글을 덧붙였다
         return False
     if material.candidate_memo or material.files or _rows(db, [material.id]) or used:
