@@ -211,6 +211,29 @@ JOB_KINDS = {
     "dept_opp_themes": "본부 영업기회 업셀링 테마 발굴",
 }
 
+# 대상 이름 뒤에 붙이는 짧은 말: "다라시 가로등 교체 제안 방향 만들기" (위쪽 줄 "AI 작업", app/job_tray.py). 여기에 없는 종류는 JOB_KINDS 의 이름만 보인다
+JOB_ACTS = {
+    "solution_draft": "소개 초안 쓰기",
+    "proposal_directions": "방향 만들기",
+    "proposal_chat": "채팅 답변",
+    "cowork_chat": "AI 대화 답변",
+    "cowork_web": "웹 조사",
+    "alignment_check": "정렬 점검",
+    "proposal_outline": "구성안 만들기",
+    "proposal_slide": "구성안 한 장 다시 쓰기",
+    "research_area": "조사",
+    "research_question": "조사",
+    "intake_analyze": "파일 정리",
+    "report_summary": "실적 요약 쓰기",
+    "report_plan": "계획 초안 쓰기",
+    "report_chat": "계획 대화 답변",
+    "report_notes": "보고 문구 쓰기",
+    "opportunity_review": "AI 분석",
+    "bm_ideas": "안 만들기",
+    "dept_opp_upsell": "업셀링 후보 찾기",
+    "dept_opp_for_solution": "붙일 본부 영업기회 찾기",
+}
+
 # 예상 시간을 적어 두지 않고 끝난 같은 작업의 실제 시간을 보이는 종류 (`app/job_progress.py`)
 JOB_TIMED = ("proposal_directions", "proposal_outline", "proposal_slide")
 

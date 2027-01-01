@@ -218,11 +218,12 @@ a.aistat:hover { color: var(--brand); text-decoration: none; }
 .jobtray > summary { list-style: none; cursor: pointer; }
 .jobtray > summary::-webkit-details-marker { display: none; }
 .jobtray[open] > summary { border-color: var(--brand); }
-.jobtray ul { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; width: 300px; margin: 0; padding: var(--s2) var(--s4); list-style: none; background: var(--surface); border: 1px solid var(--line-2); border-radius: var(--r); box-shadow: var(--shadow-pop); font-size: var(--fs-note); }
-.jobtray li { display: flex; align-items: center; gap: var(--s2); min-height: 40px; }
+.jobtray ul { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; width: 320px; margin: 0; padding: var(--s2) var(--s4); list-style: none; background: var(--surface); border: 1px solid var(--line-2); border-radius: var(--r); box-shadow: var(--shadow-pop); font-size: var(--fs-note); }
+.jobtray li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--s2); min-height: 40px; padding: var(--s2) 0; }  /* 무엇에 한 일인지 한 줄, 그 밑에 상태와 "다시 하기" */
 .jobtray li:not(.jobtray-head) + li:not(.jobtray-head) { border-top: 1px solid var(--line); }
-.jobtray li > :first-child { flex: 1 1 auto; min-width: 0; color: var(--ink); }
-.jobtray .jobtray-head { min-height: 28px; color: var(--ink-3); font-size: var(--fs-small); }
+.jobtray .job-what { flex: 1 1 100%; min-width: 0; color: var(--ink); overflow-wrap: anywhere; }
+.jobtray form { margin: 0; }
+.jobtray .jobtray-head { min-height: 28px; padding: 0; color: var(--ink-3); font-size: var(--fs-small); }
 .job-say { flex: none; color: var(--ink-3); font-size: var(--fs-small); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .job-say.now { color: var(--brand); }
 .job-say.bad, .jobtray li > a.job-say.bad { color: var(--bad); font-weight: var(--fw-mid); }
