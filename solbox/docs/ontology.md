@@ -131,7 +131,7 @@
 | 파트너 (`partner`) | 이름 `name`, 다른 이름 `aliases`, 연락처 메모 `contact`, 소개 `description`, 메모 `memo`, 솔루션 `solutions`, 등록 경로 `origin`, 담당자 `contacts`, 같은 회사인 고객 `customer` |
 | 고객 (`customer`) | 이름 `name`, 다른 이름 `aliases`, 업종 `industry`, 연락처 메모 `contact`, 메모 `memo`, 프로젝트 `projects`, 등록 경로 `origin`, 담당자 `contacts`, 같은 회사인 파트너 `partner`, 영업기회 `opportunities` |
 | 프로젝트 (`project`) | 프로젝트명 `name`, 고객 `customer`, 설명 `description`, 기간 `period`, 상태 `status`, 메모 `memo`, 사업 모델 `bm`, 영업기회 `opportunity` |
-| 영업기회 (`opportunity`) | 이름 `name`, 고객 `customer`, 단계 `stage`, 사업 모델 `bm`, 프로젝트 `project`, 메모 `memo`, 고객 니즈 `needs`, 검토 솔루션 `solutions`, 활동 기록 `activities`, 제안 건 `proposals`, 검토 사업방식 `business_types`, 예상 금액 `amount`, 결정될 날 `expected_close`, 담당 `owner`, 다음 할 일 `next_step`, 다음 할 일 날짜 `next_step_due`, 까닭 `close_reason`, 까닭 메모 `close_note`, 결재일 `won_approved_on`, 수주 금액 `won_amount`, 품의 근거 `won_approval_ref`, 공동 수주 `joint_win`, 함께 수주한 곳 `joint_with`, 확인 항목 `checks`, 고객 담당자 `contacts`, 나온 곳 `source`(입찰 공고나 본부 영업기회에서 만들었을 때만: 유형 코드와 번호) |
+| 영업기회 (`opportunity`) | 이름 `name`, 고객 `customer`, 단계 `stage`, 사업 모델 `bm`, 프로젝트 `project`, 메모 `memo`, 고객 니즈 `needs`, 검토 솔루션 `solutions`, 수주한 솔루션 `won_solutions`, 활동 기록 `activities`, 제안 건 `proposals`, 검토 사업방식 `business_types`, 예상 금액 `amount`, 결정될 날 `expected_close`, 담당 `owner`, 다음 할 일 `next_step`, 다음 할 일 날짜 `next_step_due`, 까닭 `close_reason`, 까닭 메모 `close_note`, 결재일 `won_approved_on`, 수주 금액 `won_amount`, 품의 근거 `won_approval_ref`, 공동 수주 `joint_win`, 함께 수주한 곳 `joint_with`, 확인 항목 `checks`, 고객 담당자 `contacts`, 나온 곳 `source`(입찰 공고나 본부 영업기회에서 만들었을 때만: 유형 코드와 번호) |
 | 본부 영업기회 (`dept_opportunity`) | 관리코드 `code`, 이름 `name`, 본부 `dept`, 영업부서 `team`, 사업분류 `category`, 상태 `status_raw`, 상태 구분 `status_bucket`, 진행률 `progress`, 예상 금액 `amount`, 수주 금액 `won_amount`, 예상 수주일 `expected_date`, 수주일 `won_date`, 담당자 `owner`, 발주처 `client`, 참여 형태 `participation`, 비고 `remark`, 원본 수정일 `source_updated`, 고객 `customer`, 검토 상태 `review_status`, 메모 `memo`, 업셀링 후보 솔루션 `candidates`, 활동 기록 `activities` |
 | 사업 모델 (`bm`) | 이름 `name`, 한 줄 설명 `summary`, 대상 고객 유형 `target_customers`, 수익 구조 `revenue_model`, 대표 사업방식 `business_type`, 메모 `memo`, 솔루션 `solutions`, 프로젝트 `projects`, 영업기회 `opportunities`, 여러 고객 제안 건 `proposals`, 과제 `initiatives`, 구분 `kind`, 담당 부서 `dept`, 운영 상태 `op_status`, 개발 단계 `dev_stage`, AI 안 `ideas` |
 | 활동 기록 (`activity`) | 종류 `kind`, 일자 `date`, 제목 `title`, 원문 `raw_text`, 정리본 `summary_md`, 후속 조치 `follow_ups`, 고객 니즈 `demand_signals`, 솔루션 `solutions`, 고객 `customers`, 프로젝트 `projects`, 파트너 `partners`, 등록 경로 `origin`, 영업기회 `opportunities`, 참석한 담당자 `contacts` |
@@ -329,7 +329,7 @@
 |---|---|---|
 | 이 수주는 어느 활동에서 시작됐나? | 영업기회 ←R26— 니즈 ←R9— 활동 기록 ∪ 영업기회 ←R6— 활동 기록, 가장 이른 것 | 영업기회 상세 "이 수주의 출발점", 분석 |
 | 이 리서치 자료가 수주로 이어졌나? | 자료 → (`material_uses` ∪ R14 ∪ R28) → 제안 건 —R29→ 영업기회 ∪ 영업기회, 수주만 | 리서치 자료의 "쓰인 곳" 아래 |
-| 함께 수주된 솔루션 조합은? | 수주한 영업기회 ←R29— 고른 방향이 있는 제안 건 하나 —R14→ 솔루션, 둘씩 (`sent_solutions.of`). 고른 방향이 없으면 —R28→ 솔루션 ∪ 마지막 제안 건의 솔루션 | 분석 "함께 수주된 솔루션 조합", 니즈 상세 "함께 수주된 조합" |
+| 함께 수주된 솔루션 조합은? | 수주한 영업기회 —R64→ 솔루션, 둘씩 (`won_solutions.recorded`). 안 적은 건은 수주한 영업기회 ←R29— 고른 방향이 있는 제안 건 하나 —R14→ 솔루션, 둘씩 (`sent_solutions.of`). 고른 방향이 없으면 —R28→ 솔루션 ∪ 마지막 제안 건의 솔루션 | 분석 "함께 수주된 솔루션 조합", 니즈 상세 "함께 수주된 조합" |
 | 이 수주는 어느 공고·본부 건에서 왔나? | 영업기회의 `source_type`·`source_id` | 영업기회 상세 "이 수주의 출발점", 분석 |
 
 ### 4.1 따라가기 규칙
@@ -475,7 +475,7 @@
 |---|---|---|
 | 사업 방향 | 상태·합의 내용 (`STRATEGY_TRACKED_FIELDS`) | `workspace_changes` |
 | 과제 | 상태·종류·담당·기한·사업 방향 (`INITIATIVE_TRACKED_FIELDS`) | `workspace_changes` |
-| 영업기회 | 단계 / 금액·결정될 날·담당·다음 할 일·기한·사유·수주 결재일·확정 금액·공동 수주·함께한 곳·확인 항목 (`OPPORTUNITY_TRACKED_FIELDS`) | `opportunity_stage_changes`·`opportunity_field_changes` |
+| 영업기회 | 단계 / 금액·결정될 날·담당·다음 할 일·기한·사유·수주 결재일·확정 금액·공동 수주·함께한 곳·확인 항목 (`OPPORTUNITY_TRACKED_FIELDS`) / 수주한 솔루션 | `opportunity_stage_changes`·`opportunity_field_changes`·`opportunity_won_solution_changes` |
 | 사업 모델 | 구분·개발 단계·운영 상태 (`BM_TRACKED_FIELDS`) | `bm_changes` |
 | 솔루션 | 준비 단계·분야(그때의 이름) | `solution_changes` |
 | 고객 니즈 | 상태·묶인 영업기회 | `customer_need_changes` |
@@ -582,3 +582,4 @@
 | 2027-01-01 | 여러 고객 제안에 붙인 고객도 제안한 고객으로 본다(D2·D7, 따라서 D14 "아직 제안하지 않은 솔루션"에서 빠진다). 영업기회의 니즈가 나온 활동 기록(D9)도 접촉이다. 고객 사본에 고객 니즈를 빠짐없이 적는다(사본 형식 22) |
 | 2026-12-31 | 받은 메모는 회의 전사록: 기록하면 AI가 회의록으로 보관하고, 원문은 기록한 사람만 본다 (유형 아님, `activity_transcripts`) |
 | 2027-01-01 | 영업기회 속성 **나온 곳**: 입찰 공고·본부 영업기회에서 영업기회를 만들면 유형 코드와 번호를 적는다. 관계(R)로 올리지 않는다: 두 유형은 관계·사본이 없거나 남의 건이라 연결 건수와 AI 지식 사본에 섞지 않는다. 만드는 것은 사람이고 자동으로 만들지 않는다 |
+| 2027-01-01 | **수주한 솔루션**(R64, 영업기회 → 솔루션): 검토한 솔루션(R28)과 제안한 솔루션(R14)만으로는 실제로 팔린 조합을 알 수 없어 따로 남긴다 (사용자 결정). 사람이 확인했는지를 함께 적고, 확인하지 않은 것은 그렇게 말한다. 옛 기록은 짐작해 채우지 않는다. 확인 여부와 지금 수주인지를 함께 봐야 해서 따라가지 않는 관계로 둔다. 제 이력 표가 있어 연결 이력에는 남기지 않는다 |

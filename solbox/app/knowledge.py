@@ -514,7 +514,8 @@ class KnowledgeMirror:
         got = won_solutions.shown(session, o) if session is not None and o.id is not None else None
         if not got or not got["state"]:
             return []
-        rows = [f"- {self._ref(s.name, s)}" for s in sorted(got["rows"], key=lambda s: s.id)] or ["- 없음"]
+        rows = [f"- {self._ref(s.name, s)}" for s in sorted(got["rows"], key=lambda s: s.id)]
+        rows += [f"- 지운 {ontology.label('solution')} {got['gone']}개"] if got["gone"] else [] if rows else ["- 없음"]
         return ["", f"## {P('opportunity', 'won_solutions')}{'' if got['sure'] else ' (' + ontology.WON_SOLUTIONS_UNSURE + ')'}", "", *rows]
 
     @staticmethod

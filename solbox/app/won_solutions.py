@@ -70,11 +70,15 @@ def named(db: Session, ids) -> list[Solution]:
 
 
 def shown(db: Session, opp: Opportunity) -> dict | None:
-    """상세에 보일 것: {"state", "sure", "rows"}. 수주가 아니면 None, 안 적었으면 state 가 빈 글이다."""
+    """상세와 지식 사본에 적을 것: {"state", "sure", "rows", "gone": 남긴 뒤에 지워진 솔루션 수}. 수주가 아니면 None, 안 적었으면 state 가 빈 글이다."""
     if opp.stage != WON:
         return None
     state, ids = of(db, opp) or ("", set())
-    return {"state": state, "sure": state == PICKED, "rows": named(db, ids)}
+    gone = 0
+    if state:  # 지운 솔루션은 연결이 함께 사라진다: 들어간 솔루션이 없던 수주처럼 보이지 않게 수를 말한다
+        was = parse(db.scalar(select(Change.new_value).where(Change.opportunity_id == opp.id).order_by(Change.id.desc()).limit(1)) or "")[1]
+        gone = len(was) - (db.scalar(select(func.count(Solution.id)).where(Solution.id.in_(was)).execution_options(**candidates.WITH)) or 0) if was else 0
+    return {"state": state, "sure": state == PICKED, "rows": named(db, ids), "gone": gone}
 
 
 def deals_with(db: Session, solution_id: int) -> list[Opportunity]:

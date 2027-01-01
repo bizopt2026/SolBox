@@ -96,6 +96,7 @@ flowchart LR
 | `app/candidates.py` | 리서치 자료: 솔루션 조회에서 자동으로 빼기(`do_orm_execute`), 함께 읽기(`WITH`·`included`), 목록, 미리 세기·한꺼번에 옮기기·되돌리기 |
 | `app/materials.py`, `routers/materials.py` | 리서치 자료 쓰기: 관련 자료 고르기(AI 호출 없음), 붙이기·빼기, AI 인용 기록, 쓰인 곳, 근거 상태, 고객용 제안서에서 확인하지 않은 자료 빼기, 프롬프트 울타리 |
 | `app/sent_solutions.py` | 끝난 영업기회에서 실제로 낸 솔루션(닫을 때 고른 방향의 것과 그 뒤 사람이 더하고 뺀 것). 조합(`pipeline_stats.combos`), 지난 사유(`past_results.py`), 지식 사본(`knowledge.py`)이 함께 쓰는 기준 |
+| `app/won_solutions.py` | 수주한 솔루션(R64): 이번 수주에서 남긴 것만 읽기, 미리 고르기, 저장, 되돌리기, 변경 이력 글 |
 | `app/past_results.py` | 같은 솔루션의 지난 수주·실패 사유(정해진 이름만)를 제안 지시문에, 고객용 파일에서는 뺌 |
 | `app/research_materials.py` | 리서치 자료의 나온 조사(`seen`), 비슷한 자료 찾기와 묶기, 보관, 담기 되돌리기, 조사를 지우기 전에 항목 글 떠 두기(`keep_items`) |
 | `app/research_view.py` | 리서치 화면이 쓰는 모양: 조사 제목(핵심 한 줄), 목차 항목, 자료를 종류·조사로 묶기 |
@@ -303,3 +304,4 @@ flowchart LR
 | 2027-01-01 | `guards.hold`: 되돌리기가 쓰기 잠금을 먼저 잡고 다시 읽은 뒤 판단함(보는 것과 지우는 것 사이에 다른 저장이 끼지 못함). 지워진 기록에 잇는 저장도 "지운 기록" 안내(`guards.is_gone_error`). DB 변경 없음 | 되돌리기와 저장이 겹칠 때 PR |
 | 2027-01-01 | `said.stage_kept`·`opportunities.edited_since_stage`(단계만 되돌아가거나 그 뒤에 쓴 글이 지워지는 되돌리기를 멈춤), `research_materials.still_mine`·`joined`. DB 변경 없음 | 나머지 되돌리기 맞춤 PR |
 | 2027-01-01 | `next_step.PROJECT_OVER`, `lineage.AmountNote.pair`, `/opportunities/{id}/edit?open=links`, `_form_fields.html` 의 `editing`(고치기도 `link_picker`), `app.js` 의 체크 목록 찾기가 접힌 목록까지 찾음. DB·폼 이름 변경 없음 | 여섯 번째 채점 작은 고침 PR |
+| 2027-01-01 | 3번 `won_solutions.py`, `GET·POST /opportunities/{번호}/won-solutions`, `/close` 의 `won_pick`·`won_first`·`won_solution_ids`. 표 `opportunity_won_solutions`·`opportunity_won_solution_changes` 와 빈 값 허용 칸 `opportunities.won_solutions_state` 를 더함 | 수주한 솔루션 PR |

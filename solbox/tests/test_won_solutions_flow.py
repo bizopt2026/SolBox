@@ -175,6 +175,15 @@ def test_another_teams_win_cannot_be_opened_or_changed(app, world, db, s):  # no
     assert _ids(o, db) is None
 
 
+def test_saving_none_says_none(world, db, s):  # noqa: F811
+    me, o = world["me"], _two(db, world, s)
+    _close(me, o)
+    me.post(f"/opportunities/{o.id}/won-solutions", data={"won_pick": "1"})
+    page = me.get(f"/opportunities/{o.id}").text
+    assert _ids(o, db) == ("picked", set()) and "없음" in page[page.index('id="won-solutions"'):].split("</dd>")[0]
+    assert ps.combos(db, [db.get(Opportunity, o.id)]) == {"rows": [], "won": 1, "one": 0, "none": 1}
+
+
 # ---- 앞 수주의 값이 이번 수주의 것처럼 보이지 않기 ----
 
 def _old_code_moves(db, o, stage):
@@ -306,8 +315,10 @@ def test_deleting_a_solution_says_so_first_and_leaves_no_number(world, db, s, ad
     assert "영업기회 1건의 수주한 솔루션에서 빠져요." in " ".join(impact.sentences(db, "solution", s[2]))
     admin_client.post(f"/solutions/{s[2].id}/delete")
     assert _ids(o, db) == ("picked", {s[0].id})
-    page = me.get(f"/opportunities/{o.id}").text
-    assert "다 출입" not in page[page.index('id="won-solutions"'):].split("</dd>")[0]
+    row = lambda: (page := me.get(f"/opportunities/{o.id}").text)[page.index('id="won-solutions"'):].split("</dd>")[0]  # noqa: E731
+    assert "다 출입" not in row() and "지운 솔루션 1개" in row()
+    admin_client.post(f"/solutions/{s[0].id}/delete")
+    assert "없음" not in row() and "지운 솔루션 2개" in row()  # 들어간 솔루션이 없던 수주로 말하지 않는다
 
 
 def test_solutions_are_not_a_kind_that_can_be_merged():
