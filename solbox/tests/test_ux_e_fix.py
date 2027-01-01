@@ -284,9 +284,9 @@ def test_list_pages_show_first_contact_line_only(user_client, db):
     db.add_all([p, c])
     db.commit()
     page = user_client.get("/partners").text
-    assert "첫째 줄 02-1" in page and "둘째 줄" not in page and "외 2줄" in page
+    assert "첫째 줄 02-1" in page and "둘째 줄" not in page
     page = user_client.get("/customers").text
-    assert "고객 첫줄" in page and "고객 둘째" not in page and "외 1줄" in page
+    assert "고객 첫줄" in page and "고객 둘째" not in page
 
 
 # ---- M6 메뉴 배지: 따로 연 짧은 세션 ----

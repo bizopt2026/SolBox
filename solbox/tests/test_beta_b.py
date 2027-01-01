@@ -256,14 +256,14 @@ def test_origin_filter_counts_and_preserved_across_controls(user_client, db):
     assert "origin=research" in link and "q=" in link and "sort=name" in link and "page=" not in link
     # 검색 폼은 origin 을 숨은 칸으로 들고 간다
     assert 'name="origin" value="intake"' in page
-    stage_tabs = re.search(r'<nav class="seg" aria-label="준비 단계">.*?</nav>', page, re.S).group(0)
+    stage_tabs = re.search(r'<nav class="count-pick" aria-label="준비 단계">.*?</nav>', page, re.S).group(0)
     assert "origin=intake" in stage_tabs
 
 
-def test_origin_column_shown(user_client, db):
+def test_origin_is_told_under_the_name(user_client, db):
     _origin_world(db)
     page = user_client.get("/solutions?view=table").text
-    assert "<th class=\"col-sec\">등록 경로</th>" in page
+    assert "등록 경로</th>" not in page and page.count('title="등록 경로') >= 3  # 칸 대신 이름 밑 작은 글 (새 모양 2027-01-01)
 
 
 def test_intake_list_for_non_admin_says_own_only(user_client, admin_client):

@@ -30,9 +30,9 @@ def test_last_contact_column_with_days_and_warning(user_client, db):
     _customer(db, "기록없음")
     page = user_client.get("/customers").text
     assert "마지막 접촉" in page.split("<thead>")[1].split("</thead>")[0]
-    assert "24일 전" in _row(page, "최근고객") and "tone-warn" not in _row(page, "최근고객")
-    assert "tone-warn" not in _row(page, "경계고객")
-    assert "91일 전" in _row(page, "오랜고객") and "tone-warn" in _row(page, "오랜고객")
+    assert "24일 전" in _row(page, "최근고객") and "warn-text" not in _row(page, "최근고객")
+    assert "warn-text" not in _row(page, "경계고객")
+    assert "91일째 연락 없음" in _row(page, "오랜고객") and "warn-text" in _row(page, "오랜고객")
     assert "기록 없음" in _row(page, "기록없음")
 
 
@@ -92,5 +92,5 @@ def test_proposed_solutions_column(user_client, db):
     for word in ("스마트 가로등", "AI CCTV", "드론 순찰", "침수 센서", "방향 고르기 전"):
         assert word in row
     assert "외 2개" in row
-    assert row.count("스마트 가로등") == 2  # 표 칸 하나 + 좁은 화면 줄 하나 (겹친 솔루션은 한 번만)
+    assert row.count("스마트 가로등") == 1  # 겹친 솔루션은 한 번만. 휴대폰의 두 줄에는 영업기회와 업종만 (2027-01-01)
     assert "제안:" not in _row(page, "부산시청")

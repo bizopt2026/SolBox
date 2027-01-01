@@ -1,6 +1,8 @@
 """파트너 화면."""
 from __future__ import annotations
 
+from datetime import date
+
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
@@ -49,7 +51,7 @@ def list_partners(
 ):
     rows, origin_tabs, origin_now = origin_filter(request, sort_rows(request, "partner", search_by_name(db, Partner, q), db=db))
     pg = paginate(rows, page)
-    return render(request, "partners/list.html", pg=pg, q=q.strip(), info=row_info(db, "partner", pg.items), origin_tabs=origin_tabs, origin_now=origin_now)
+    return render(request, "partners/list.html", today=date.today(), pg=pg, q=q.strip(), info=row_info(db, "partner", pg.items), origin_tabs=origin_tabs, origin_now=origin_now)
 
 
 @router.get("/new")

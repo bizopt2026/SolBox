@@ -278,10 +278,10 @@ def test_help_flow_has_win_and_contract_and_clean_particles(world):
         assert wrong not in page
 
 
-def test_solution_table_puts_management_columns_last(world):
+def test_solution_table_leaves_out_management_columns(world):
     page = world["me"].get("/solutions?view=table").text
     heads = [re.sub(r"<[^>]+>", "", h).strip() for h in re.findall(r"<th[^>]*>(.*?)</th>", page, re.S)]
-    assert [h.split("\n")[0].strip() for h in heads][:8][-2:] == ["연결", "등록 경로"]
+    assert [h.split("\n")[0].strip() for h in heads] == ["솔루션", "준비 단계", "가능한 사업방식", "분야", "파트너", "최근 활동"]
 
 
 def test_same_name_notice_lists_only_records_the_viewer_can_open(world, db):

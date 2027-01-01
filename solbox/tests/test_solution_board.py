@@ -58,7 +58,7 @@ def test_board_is_the_default_and_the_table_is_remembered(user_client, db):
     _add(db, "실내 공기질", "가온전기")
     page = user_client.get("/solutions").text
     assert "data-solution-board" in page and "list-table" not in page
-    assert re.search(r'<nav class="viewtog view-solution" aria-label="보기"><a href="/solutions\?view=board" aria-current="page">카드 보기</a><a href="/solutions\?view=table">표 보기</a>', page)
+    assert re.search(r'<nav class="view-links view-solution" aria-label="보기"><a class="button ghost" href="/solutions\?view=table">표로 보기</a></nav>', page), "지금 보고 있지 않은 보기만 글자 버튼 하나로"
     r = user_client.get("/solutions?view=table")
     assert "list-table" in r.text and "solution_view=table" in r.headers["set-cookie"] and "Path=/solutions" in r.headers["set-cookie"]
     assert "list-table" in user_client.get("/solutions").text, "고른 보기를 기억한다"
@@ -78,13 +78,13 @@ def test_conditions_carry_between_board_and_table(user_client, db):
     _add(db, "나 솔루션", stage="boxed")
     _add(db, "다 제품", stage="boxed", origin_type="intake")
     page = user_client.get("/solutions?q=솔루션&stage=boxed&origin=intake&sort=active&view=board").text
-    to_table = re.search(r'<a href="([^"]+)">표 보기</a>', page).group(1).replace("&amp;", "&")
+    to_table = re.search(r'<a class="button ghost" href="([^"]+)">표로 보기</a>', page).group(1).replace("&amp;", "&")
     for keep in ("q=%EC%86%94", "stage=boxed", "origin=intake", "sort=active", "view=table"):
         assert keep in to_table
     assert [x[0] for x in _items(page) if not x[2]] == ["가 솔루션"]
     table = user_client.get(to_table).text
-    assert re.findall(r'class="row-title">([^<]*)', table) == ["가 솔루션"] and "검색 결과 1건" in table and "검색 결과 1건" in page
-    back = re.search(r'<a href="([^"]+)">카드 보기</a>', table).group(1).replace("&amp;", "&")
+    assert re.findall(r'class="row-title"[^>]*>([^<]*)', table) == ["가 솔루션"] and "검색 결과 1건" in table and "검색 결과 1건" in page
+    back = re.search(r'<a class="button ghost" href="([^"]+)">카드로 보기</a>', table).group(1).replace("&amp;", "&")
     assert all(k in back for k in ("q=", "stage=boxed", "origin=intake", "sort=active", "view=board"))
     assert 'name="stage" value="boxed"' in page and 'name="origin" value="intake"' in page, "찾기 폼도 조건을 들고 간다"
 
@@ -125,7 +125,7 @@ def test_items_follow_partner_name_then_solution_name_and_no_partner_last(user_c
     assert 'title="(주)나루">나루</span>' in page and 'aria-label="파트너 없음">–</span>' in page
     dimmed = user_client.get("/solutions?q=영문").text
     assert [n for n, *_ in _items(dimmed)] == [n for n, *_ in _items(page)], "찾아도 자리는 그대로"
-    table = re.findall(r'class="row-title">([^<]*)', user_client.get("/solutions?view=table").text)
+    table = re.findall(r'class="row-title"[^>]*>([^<]*)', user_client.get("/solutions?view=table").text)
     assert table == sorted(table), "표 보기의 이름순은 그대로"
     assert "(주)나루" in user_client.get("/solutions").text
 
@@ -168,8 +168,9 @@ def test_stage_dims_the_rest_and_counts_only_matches(user_client, db):
     assert {n: d for n, _p, d in _items(page)} == {"맞음": False, "안 맞음": True, "다른 분야": True}
     assert _cards(page)["환경"][0] == 1 and _cards(page)[ontology.SOLUTION_FIELD_NONE][0] == 0
     assert page.count('class="ov-card is-miss"') == 1 and page.count("(조건에 맞지 않음)") == 2 and "검색 결과 1건" in page
-    tabs = re.search(r'<nav class="seg" aria-label="준비 단계">(.*?)</nav>', page, re.S).group(1)
-    assert '<i class="dot tone-ok" aria-hidden="true"></i>제안 준비됨<b>1</b>' in tabs and '<i class="dot tone-slate" aria-hidden="true"></i>보류<b>2</b>' in tabs
+    tabs = re.search(r'<nav class="count-pick" aria-label="준비 단계">(.*?)</nav>', page, re.S).group(1)
+    picks = {re.sub("<[^>]+>", "", name): (name.count('class="on"'), name.count("<i"), int(n)) for name, n in re.findall(r'<span class="cp-name">(.*?)</span> <b>(\d+)건</b>', tabs)}
+    assert picks == {"전체": (0, 0, 3), "제안 준비됨": (4, 4, 1), "보류": (0, 0, 2)}, "이름 앞 막대로 어디까지 왔는지, 보류는 막대 없이. 0건 단계는 그리지 않는다"
     none = user_client.get("/solutions?q=없는말").text
     assert "조건에 맞는 항목이 없어요" in none and "조건 지우기" in none and "ov-item" not in none
 
@@ -182,7 +183,7 @@ def test_search_finds_partner_names_in_both_views(user_client, db):
     db.commit()
     for q, found in (("가온", "실내 공기질"), ("빛나라", "조명 제어")):
         assert [n for n, _p, d in _items(user_client.get(f"/solutions?view=board&q={q}").text) if not d] == [found]
-        assert re.findall(r'class="row-title">([^<]*)', user_client.get(f"/solutions?view=table&q={q}").text) == [found]
+        assert re.findall(r'class="row-title"[^>]*>([^<]*)', user_client.get(f"/solutions?view=table&q={q}").text) == [found]
     assert "조건에 맞는 항목이 없어요" in user_client.get("/solutions?view=board&q=%25").text, "찾는 글의 % 는 글자 그대로"
 
 
@@ -423,3 +424,33 @@ def test_preview_picks_the_field(user_client, db):
     assert re.search(r"<button[^>]* data-ov-save disabled>수정</button>", page) and f"/solutions/{s.id}/edit" not in page, "미리보기의 수정은 그 자리에서 저장한다 (바꾼 것이 없으면 잠김)"
     assert f'href="/solutions/{s.id}"' in page and f'href="/solutions/{s.id}/edit">수정</a>' in user_client.get(f"/solutions/{s.id}").text, "다른 값은 상세 → 수정"
     assert "옛 분야" not in pick and '<option value="">(분야 미지정)' in pick and '<label for="ov-field">' in page
+
+
+def test_row_says_the_stage_with_a_bar_and_hold_with_a_word(user_client, db):
+    _add(db, "반응 보는 중", stage="tapping")
+    _add(db, "멈춘 것", stage="hold")
+    page = user_client.get("/solutions").text
+    marks = {name: mark for mark, name in re.findall(r'<span class="ov-stage"[^>]*>(.*?)</span><span class="ov-name"[^>]*>([^<]*)', page, re.S)}
+    assert marks["반응 보는 중"].count('class="on"') == 2 and marks["반응 보는 중"].count("<i") == 4
+    assert marks["멈춘 것"] == ontology.STAGES["hold"]
+    assert page.count('<span class="sr-only">고객 반응 확인</span>') == 1, "화면 읽기에는 단계 이름을 글로"
+
+
+def test_the_title_row_has_one_blue_button(user_client, admin_client, db):
+    _add(db, "가나 솔루션")
+    for url in ("/solutions?view=board", "/solutions?view=table"):
+        head = re.search(r'<header class="page-header.*?</header>', user_client.get(url).text, re.S).group(0)
+        assert re.findall(r'class="button primary[^"]*" href="([^"]+)', head) == ["/solutions/new"] and "/intake/new" not in head, head
+        assert "분야 관리" not in head and "분야 관리" in admin_client.get(url).text, "분야 관리는 관리자에게만"
+    board = user_client.get("/solutions?view=board").text
+    assert re.search(r"<summary>분야별 · 조건</summary>", board), "무엇으로 묶었는지 보이고, 누르면 바꾼다"
+
+
+def test_table_says_it_in_words(user_client, db):
+    s = _add(db, "가나 솔루션", "라온", stage="survey", summary="한 줄 소개 <b>", origin_type="intake")
+    db.add(SolutionBusinessType(solution_id=s.id, business_type=next(iter(ontology.BUSINESS_TYPES))))
+    db.commit()
+    page = user_client.get("/solutions?view=table").text
+    row = re.search(r"<tbody>(.*?)</tbody>", page, re.S).group(1)
+    assert 'class="badge' not in row and "한 줄 소개 &lt;b&gt;" in row and ontology.AI_GENERATED_LABEL in row
+    assert next(iter(ontology.BUSINESS_TYPES.values())) in row and row.count("수요조사") == 2 and "활동 없음" in row

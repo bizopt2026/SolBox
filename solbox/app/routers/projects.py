@@ -1,6 +1,8 @@
 """프로젝트 화면 (옛 "기존 사업"). 옛 주소 /businesses 는 /projects 로 영구 이동한다."""
 from __future__ import annotations
 
+from datetime import date
+
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session, selectinload
@@ -87,7 +89,7 @@ def list_projects(
     projects = search_by_name(db, Project, q, Customer.name, joins=(Project.customer,), loaders=(selectinload(Project.customer),))
     projects, flt = list_filter(db, request, "project", sort_rows(request, "project", projects, db=db))
     pg = paginate(projects, page)
-    return render(request, "projects/list.html", pg=pg, q=q.strip(), flt=flt, info=row_info(db, "project", pg.items))
+    return render(request, "projects/list.html", today=date.today(), pg=pg, q=q.strip(), flt=flt, info=row_info(db, "project", pg.items))
 
 
 @router.get("/new")

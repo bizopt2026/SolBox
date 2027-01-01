@@ -1,29 +1,25 @@
 {% extends "base.html" %}
-{% from "_macros.html" import sort_th, list_head, list_tools, origin_cell, origin_note, empty_list, pager, title_cell, links_text, date_text, none_dash %}
+{% from "_macros.html" import sort_th, list_head, list_tools, empty_list, pager, line_cell, links_text, made_by, none_dash %}
 {% block title %}파트너{% endblock %}
 {% block content %}
 {% set cur_sort = current_sort(request) %}
 {{ list_head("파트너", pg, q or origin_now, "/partners/new", type="partner") }}
-{% if pg is not defined or pg.total or (request.query_params.keys() | reject("in", ("notice", "nt", "undo_id", "prev")) | list) %}{{ list_tools(request, none, "", q, none, "이름으로 찾기", origin_tabs=origin_tabs) }}{% endif %}{# 아무것도 없는 목록에는 찾기·걸러 보기·정렬을 그리지 않는다 (6차 F14) #}
+{% if pg is not defined or pg.total or (request.query_params.keys() | reject("in", ("notice", "nt", "undo_id", "prev")) | list) %}{{ list_tools(request, none, "", q, none, "이름으로 찾기", origin_tabs=origin_tabs, plain=true) }}{% endif %}{# 아무것도 없는 목록에는 찾기·걸러 보기·정렬을 그리지 않는다 (6차 F14) #}
 {% if pg.items %}
-<div class="tablewrap"><table class="list-table">
-  <thead><tr>{{ sort_th("파트너", "name", cur_sort, "") }}<th class="col-sec">연락처</th><th class="col-sec">등록 경로</th><th class="col-sec">연결</th>{{ sort_th("최근 활동", "active", cur_sort) }}</tr></thead>
+<div class="tablewrap"><table class="list-table line-table">
+  <thead><tr>{{ sort_th("파트너", "name", cur_sort, "") }}<th class="col-sec">이어진 것</th>{{ sort_th("최근 활동", "active", cur_sort) }}</tr></thead>
   <tbody>
   {% for p in pg.items %}
-    {% set i = info[p.id] %}
-    {% set lines = (p.contact or "").splitlines() | map("trim") | select | list %}
+    {% set i = info[p.id] %}{% set made = made_by(p) %}
+    {% set phone = (p.contact or "").splitlines() | map("trim") | select | first | default("") %}
     <tr>
-      {% call title_cell("/partners/" ~ p.id, p.name, p.description | first_line(80)) %}
-        {% if lines %}<span>{{ lines[0] }}</span>{% endif %}<span>{{ links_text(i) }}</span>{{ origin_note(p) }}
-      {% endcall %}
-      <td class="col-sec">{% if lines %}{{ lines[0] }}{% if lines | length > 1 %} <span class="muted">외 {{ lines | length - 1 }}줄</span>{% endif %}{% else %}{{ none_dash() }}{% endif %}</td>
-      <td class="col-sec">{{ origin_cell(p) }}</td>
-      <td class="col-sec num">{{ links_text(i) }}</td>
-      <td class="col-sec num">{{ date_text(i.latest) }}</td>
+      {% call line_cell("/partners/" ~ p.id, p.name, sub=[phone, (p.description or "") | first_line(80), made] | select | join(" · "), side=ui.days_ago(i.latest, today) or "활동 없음") %}<span>{{ links_text(i) }}</span>{% if made %}<span>{{ made }}</span>{% endif %}{% endcall %}
+      <td class="col-sec c-links">{{ links_text(i) }}</td>
+      <td class="col-sec num"{% if i.latest %} title="{{ kdate(i.latest) }}"{% endif %}>{{ ui.days_ago(i.latest, today) or none_dash() }}</td>
     </tr>
   {% endfor %}
   </tbody>
 </table></div>
 {{ pager(pg, request) }}
-{% else %}{{ empty_list(q or origin_now, "아직 등록된 파트너가 없어요. 솔루션을 가진 회사를 등록해 두면 그 회사의 솔루션이 함께 모여요.", "/partners/new", "+ 파트너 만들기", clear_url="/partners") }}{% endif %}
+{% else %}{{ empty_list(q or origin_now, "아직 등록된 파트너가 없어요. 솔루션을 가진 회사를 등록해 두면 그 회사의 솔루션이 함께 모여요.", "/partners/new", "파트너 만들기", clear_url="/partners") }}{% endif %}
 {% endblock %}

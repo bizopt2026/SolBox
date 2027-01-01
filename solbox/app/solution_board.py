@@ -17,7 +17,7 @@ from app import solution_fields as sfields
 from app.models import Partner, Solution
 
 COLUMNS = 3  # 넓은 화면의 카드 세로줄 수 (태블릿은 app.js 가 둘로 다시 나누고, 휴대폰은 한 줄)
-CARD_BASE, ROW = 62, 26  # 카드 높이 어림: 머리·여백 + 솔루션 한 줄 (app.css `.ov-item`)
+CARD_BASE, ROW = 68, 34  # 묶음 높이 어림: 머리·여백 + 솔루션 한 줄 (app.css `.ov-look .ov-item`)
 _COMPANY_MARKER = re.compile(r"[(（]\s*주\s*[)）]|㈜|주식회사")
 PARTNER_COLUMNS = tuple(  # 찾기에서 파트너 이름·다른 이름으로도 솔루션을 찾는다
     select(col).where(Partner.id == Solution.partner_id).correlate(Solution).scalar_subquery() for col in (Partner.name, Partner.aliases))

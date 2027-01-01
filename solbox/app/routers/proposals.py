@@ -210,7 +210,7 @@ def list_proposals(
     pg = paginate(proposals, page)
     settings = request.app.state.settings
     nexts = next_step.for_proposals(db, user, pg.items, settings.decks_dir, ai_off=not settings.ai_worker_enabled)  # 이 쪽의 줄만 한 번에 (질의 수는 줄 수와 무관)
-    return render(request, "proposals/list.html", pg=pg, nexts=nexts, next_href=next_href, title_of=title_of, q=q, flt=flt, status=status, tabs=tabs)
+    return render(request, "proposals/list.html", today=date.today(), pg=pg, nexts=nexts, next_href=next_href, title_of=title_of, q=q, flt=flt, status=status, tabs=tabs)
 
 
 @router.get("/new")

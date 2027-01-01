@@ -30,8 +30,8 @@ def test_solution_list_header_count_and_register_button(user_client, db):
         db.add(Solution(name=f"S{i}", created_by_id=1))
     db.commit()
     html = user_client.get("/solutions").text
-    assert '<span class="count">3건</span>' in html
-    assert '<a class="button top-up" href="/intake/new">파일 올리기</a>' in html and 'class="button primary" href="/solutions/new">+ 솔루션 만들기</a>' in html
+    assert '<span class="cp-name">전체</span> <b>3건</b>' in html  # 전체 건수는 건수 고르기가 말한다 (새 모양 2027-01-01)
+    assert '<a class="button top-up" href="/intake/new">파일 올리기</a>' in html and 'class="button primary" href="/solutions/new" aria-label="솔루션 만들기">' in html
     assert '<span class="count">검색 결과 1건</span>' in user_client.get("/solutions?q=S1").text
 
 

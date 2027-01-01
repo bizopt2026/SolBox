@@ -75,14 +75,15 @@ def list_customers(
     now = today()
     rows, origin_tabs, origin_now = origin_filter(request, sort_rows(request, "customer", search_by_name(db, Customer, q), db=db))
     quiet_on = quiet == "1"
-    if quiet_on:  # 마지막 접촉이 기준 날수보다 오래됐거나 한 번도 없는 고객 (영업 A)
-        latest = relations.latest_activity_dates(db, "customer", [c.id for c in rows])
-        rows = [c for c in rows if latest.get(c.id) is None or (now - latest[c.id]).days > ontology.CUSTOMER_QUIET_DAYS]
+    latest = relations.latest_activity_dates(db, "customer", [c.id for c in rows])
+    quiet = [c for c in rows if latest.get(c.id) is None or (now - latest[c.id]).days > ontology.CUSTOMER_QUIET_DAYS]  # 마지막 연락이 기준 날수보다 오래됐거나 한 번도 없는 고객 (영업 A)
+    if quiet_on:
+        rows = quiet
     pg = paginate(rows, page)
     keep = [(k, v) for k, v in request.query_params.multi_items() if k not in ("quiet", "page", "notice", "nt", "undo_id", "prev")]
     quiet_href = "/customers" + (f"?{urlencode(keep + ([] if quiet_on else [('quiet', '1')]))}" if keep or not quiet_on else "")
     return render(request, "customers/list.html", pg=pg, q=q.strip(), info=row_info(db, "customer", pg.items), origin_tabs=origin_tabs, origin_now=origin_now,
-                  quiet_on=quiet_on, quiet_href=quiet_href, quiet_days=ontology.CUSTOMER_QUIET_DAYS, today=now, money=money,
+                  quiet_on=quiet_on, quiet_n=len(quiet), quiet_href=quiet_href, quiet_days=ontology.CUSTOMER_QUIET_DAYS, today=now, money=money,
                   open_opps=opps.open_by_customer(db, [c.id for c in pg.items]),
                   proposed=proposals.keywords_by_customer(db, [c.id for c in pg.items]), proposed_shown=proposals.KEYWORDS_SHOWN)
 

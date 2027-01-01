@@ -18,7 +18,9 @@ def test_list_shows_a_badge_per_stage(user_client, db):
         _make(db, stage, f"S{i}")
     html = user_client.get("/solutions?view=table").text
     for stage, name in (("intake", "아이템 접수"), ("tapping", "고객 반응 확인"), ("survey", "수요조사"), ("boxed", "제안 준비됨"), ("hold", "보류")):
-        assert f'<span class="badge {ontology.tone_class("stage", stage)}" data-code="{stage}" title="{ontology.code_help("stage", stage)}">{name}</span>' in html
+        row = html.split(f">S{list(ontology.STAGES).index(stage)}</a>")[1].split("</tr>")[0]
+        mark = re.search(r'<td class="col-sec c-one">(.*?)</td>', row, re.S).group(1)
+        assert f"<span>{name}</span>" in mark and mark.count('class="on"') == (list(ontology.STAGE_FLOW).index(stage) + 1 if stage in ontology.STAGE_FLOW else 0)  # 배지 대신 막대와 글자 (2027-01-01)
 
 
 def test_home_stage_counts_use_badges(user_client, db):
