@@ -21,11 +21,11 @@
   {% elif matches.field %}<p class="muted look-none">아직 맞는 고객이 없어요. <a href="/needs/new">+ 고객 니즈 만들기</a></p>{% endif %}
   {% with similar_title="분야는 안 적었지만 낱말이 비슷한 니즈" %}{% include "needs/_similar.html" %}{% endwith %}
   {# 어떻게 골랐는지와 빠진 것은 접어 둔다 (규칙 7-9) #}
-  <details class="why-these"><summary>어떻게 골랐나요?</summary>
+  {% set notes = [("이미 제안한 고객 " ~ matches.skipped ~ "곳은 뺐어요") if matches.skipped, ("등록된 고객과 이어지지 않은 니즈가 " ~ matches.unlinked ~ "건 있어요") if matches.unlinked] | select | list %}
+  {% if matches.items or matches.blank or notes %}<details class="why-these"><summary>어떻게 골랐나요?</summary>
   {% if matches.field %}<p class="muted">같은 분야({{ matches.field.name }})의 니즈가 있거나 이 솔루션을 이야기한 고객이에요.{% if matches.blank %} 분야가 비어 견주지 못한 니즈가 {{ matches.blank }}건 있어요.{% endif %}</p>{% endif %}
   {% if matches.blank %}<p class="muted rel-more"><a href="/needs?field_id=none">분야를 안 적은 니즈 {{ matches.blank }}건 보기</a></p>{% endif %}
-  {% set notes = [("이미 제안한 고객 " ~ matches.skipped ~ "곳은 뺐어요") if matches.skipped, ("등록된 고객과 이어지지 않은 니즈가 " ~ matches.unlinked ~ "건 있어요") if matches.unlinked] | select | list %}
   <p class="muted rel-more">{% for n in notes %}{{ n }}. {% endfor %}제안·활동 기록·영업기회는 내가 볼 수 있는 것만 봐요.</p>
-  </details>
+  </details>{% endif %}
 </section>
 {% endif %}
