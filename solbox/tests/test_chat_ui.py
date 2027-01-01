@@ -178,7 +178,7 @@ def test_failed_chat_page_has_no_second_retry_form_on_top(user_client, db, setti
     p = refining_proposal(db, settings)
     _chat_job(db, p, "failed", error_kind="auth")
     html = _page(user_client, p)
-    assert html.count(f'action="/proposals/{p.id}/chat/retry"') == 1
+    assert html.split('id="main"', 1)[1].count(f'action="/proposals/{p.id}/chat/retry"') == 1  # 위쪽 줄 "AI 작업"의 "다시 하기"는 따로다
 
 
 def test_failed_other_job_does_not_show_chat_failure(user_client, db, settings):

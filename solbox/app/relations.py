@@ -708,9 +708,9 @@ def page_related(db: Session, obj, viewer, **kw) -> dict:
 
 
 def without_strip_actions(related: dict, ns) -> dict:
-    """띠(`next_step.NextStep`)에 있는 버튼과 같은 일을 하는 카드의 링크는 뺀다 (한 화면에 같은 버튼 하나)."""
+    """띠(`next_step.NextStep`)에 있는 버튼과 같은 일을 하는 카드의 링크는 뺀다 (한 화면에 같은 버튼 하나). 띠의 주소에 값이 더 붙은 것(니즈를 담은 만들기)도 같은 일이다."""
     strip = {a.href for a in (ns.primary, ns.secondary) if a is not None} if ns is not None else set()
-    return {**related, "main": [replace(c, action=None) if c.action and c.action[1] in strip else c for c in related["main"]]}
+    return {**related, "main": [replace(c, action=None) if c.action and any(h == c.action[1] or h.startswith(c.action[1] + "&") for h in strip) else c for c in related["main"]]}
 
 
 # ======================================================================================

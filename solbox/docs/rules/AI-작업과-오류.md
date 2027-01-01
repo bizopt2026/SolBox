@@ -17,7 +17,7 @@
 - 꺼져도 일은 하고 작업만 안 넣는 예외 둘:
   - 올리기(`POST /intake`): 파일을 보관하고 "올림" 상태, 알림 `intake_kept_ai_off`. 정리 시작 버튼은 켜진 뒤에 누른다.
   - 제안 건 만들기: 알림 `created_ai_off`.
-- 활동 기록 쓰기는 꺼짐일 때 "원문만 저장"이 주 버튼이다. PPT 만들기는 AI 가 아니라 막지 않는다.
+- 활동 기록 쓰기는 꺼짐일 때 "그대로 저장"이 주 버튼이다. PPT 만들기는 AI 가 아니라 막지 않는다.
 - 쓴 글이 있는 라우터는 `@keeps_text(view)`(`gate.keeps_text`)로 글을 채운 같은 화면을 409 로 다시 그린다: `/activities/draft` 메모, 제안 대화 `message`, 구성안 `instruction`.
   - 폼 표는 쓰지 않고 알림은 `ai_off`. 글이 비었으면 보통의 돌려보내기다.
   - 제안 화면 409 에는 AI 꺼짐 줄(`ai_note`) 하나만 보인다 (알림·입력칸 오류를 얹지 않는다).
@@ -60,7 +60,7 @@ AI 버튼을 누르지 않았는데 AI 작업이 생기는 곳은 아래가 전�
 AI가 읽는 재료(지식 사본·연결 구역, 영업기회 분석, 업무 보고 문구, 고객 니즈 대화, 리서치 발굴)를 모을 때는 활동 기록마다 `minutes.for_ai` 를 본다: 확인 전 회의록과 "원문만" 기록은 넣지 않는다. 전사록 원문(`activity_transcripts`)은 어떤 AI 재료에도 넣지 않는다.
 
 - **영업기회 분석** (`opportunity_review`):
-  - 활동 기록 만들기·고치기·원문만 저장(`routers/activities.review_linked`)이 커밋한 뒤 `opportunity_ai.request_review` 를 부르고, 이 함수만 작업을 넣는다 (우선순위 `REVIEW_PRIORITY` 5).
+  - 활동 기록 만들기·고치기·그대로 저장(`routers/activities.review_linked`)이 커밋한 뒤 `opportunity_ai.request_review` 를 부르고, 이 함수만 작업을 넣는다 (우선순위 `REVIEW_PRIORITY` 5).
   - AI 처리기가 꺼져 있으면(`gate.ai_is_off`) 아무것도 하지 않는다 (저장은 그대로 성공).
   - 진행 중 단계이고 연결된 활동 기록이 있는 영업기회만, 같은 영업기회의 대기·진행 작업이 있으면 넣지 않는다.
   - 사람이 누르는 [다시 분석] `POST /opportunities/{id}/ai/review` 는 보통의 AI 문(`require_ai_on`, `AI_POSTS`)이고 우선순위 0.

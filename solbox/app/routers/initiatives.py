@@ -189,7 +189,7 @@ def create(
     mirror.sync(item)
     resync_objects(db, mirror, [*_linked(item), item.strategy])
     alignment.request(db, item, user.id, request)  # 합의된 방향이 있으면 정렬 점검을 뒤에 넣는다 (AI 코워크 ③)
-    return once.done(notices.redirect(f"/initiatives/{item.id}", "created"))
+    return once.done(notices.redirect(f"/initiatives/{item.id}", "created.initiative"))
 
 
 @router.get("/{item_id}")

@@ -381,7 +381,7 @@ def test_opportunity_next_cell_shows_own_words_first(user_client, db):
          Opportunity(name="빈 건", customer_id=c.id, stage="negotiating", next_step=""))
     for url in ("/opportunities", "/opportunities?view=board"):
         page = user_client.get(url).text
-        assert "설명회 잡기" in page and ('class="num due overdue"' in page if "board" in url else "2일 지남" in page) and (">결과 적기</a>" if "board" in url else ">할 일 적기</a>") in page, url
+        assert "설명회 잡기" in page and ('class="num due overdue"' in page if "board" in url else "2일 지남" in page) and ">할 일 적기</a>" in page, url
         assert "다음 할 일 2일 지남" not in page  # 칸이 말한 것은 배지로 되풀이하지 않는다
     page = user_client.get("/opportunities").text
     heads = re.findall(r"<th[^>]*>(.*?)</th>", page, re.S)

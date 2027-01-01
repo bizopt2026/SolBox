@@ -99,7 +99,7 @@ def create(
     db.commit()
     db.refresh(s)
     mirror.sync(s)
-    return once.done(notices.redirect(f"/strategies/{s.id}", "created"))
+    return once.done(notices.redirect(f"/strategies/{s.id}", "created.strategy"))
 
 
 @router.get("/{strategy_id}")

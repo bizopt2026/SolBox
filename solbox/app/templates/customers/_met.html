@@ -1,7 +1,7 @@
 {# 고객 상세의 접촉 이력 (새 모양 2027-01-01): 최근 셋. 날짜 · 제목 · 종류와 첫 줄, 참석, 영업기회. 나머지는 접촉 이력 화면으로. history = (줄, 전체 건수) #}
 {% set hrows, htotal = history %}
 <section class="card rows-card met" id="contact-history" aria-label="접촉 이력">
-  <div class="card-head"><h2>접촉 이력{% if htotal %}<span class="count">{{ htotal }}건</span>{% endif %}</h2>{% set write = "/activities/new?customer_id=" ~ customer.id %}<span class="head-actions">{% if htotal > hrows | length %}<a href="/customers/{{ customer.id }}/history">모두 보기</a>{% endif %}{% if not (ns and ns.primary and ns.primary.href == write) %}<a href="{{ write }}">+ 활동 기록 쓰기</a>{% endif %}</span>{# 지금 할 일의 파란 버튼이 같은 일이면 두 번 두지 않는다 #}</div>
+  <div class="card-head"><h2>접촉 이력{% if htotal %}<span class="count">{{ htotal }}건</span>{% endif %}</h2>{% set write = "/activities/new?customer_id=" ~ customer.id %}<span class="head-actions">{% if htotal > hrows | length %}<a href="/customers/{{ customer.id }}/history">모두 보기</a>{% endif %}{% if not (ns and ns.primary and ns.primary.href == write) %}<a class="met-write" href="{{ write }}">+ 활동 기록 쓰기</a>{% endif %}</span>{# 지금 할 일의 파란 버튼이 같은 일이면 두 번 두지 않는다 #}</div>
   {% if hrows %}<ul class="look-rows">
     {% for r in hrows %}{% set a = r.activity %}{% set before = a.review_state in ont.REVIEW_NOT_FOR_AI %}
     <li><time>{{ ui.near_date(a.date, today) if a.date else "날짜 없음" }}</time>

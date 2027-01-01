@@ -1,6 +1,6 @@
 {% extends "base.html" %}
-{% from "_macros.html" import page_header, form_error, text_field, select_field, save_bar, rev_fields, form_token, check_picker, summary_box %}
-{% from "_new_customer.html" import customer_select %}
+{% from "_macros.html" import page_header, form_error, text_field, select_field, save_bar, rev_fields, form_token, check_picker, summary_box, known, fold %}
+{% from "_new_customer.html" import customer_select, known_customer %}
 {% block title %}{{ ont.label("contract") }} {{ "수정" if contract else ("확인" if draft else "만들기") }}{% endblock %}
 {# 계약 기록 만들기·고치기 (2026-12-21, BD팀 설계 초안의 칸). 판·검토 의견·요청 자료·첨부는 상세 화면의 작은 폼에서 #}
 {# 계약서 올리기의 확인 화면(draft)도 이 폼이다: 계약서에서 읽은 값을 채우고, 못 찾은 기본 항목은 칸 아래에 표시하고, 저장 전에 요약 확인 창을 띄운다 #}
@@ -16,29 +16,27 @@
   <p class="small muted">원본 파일은 보관하지 않았어요. 계약 기록에는 파일 이름만 남아요.</p>
 </div>
 {% else %}
-{{ page_header(label ~ " " ~ ("수정" if contract else "만들기"), crumbs=ui.crumbs("contract", contract.name if contract else none, ("/contracts/" ~ contract.id) if contract else none, "수정" if contract else "만들기"), sub=(contract.name if contract else ont.TYPES["contract"].description)) }}
+{{ page_header(label ~ " " ~ ("수정" if contract else "만들기"), crumbs=ui.crumbs("contract", contract.name if contract else none, ("/contracts/" ~ contract.id) if contract else none, "수정" if contract else "만들기"), sub=(contract.name if contract else none)) }}
 {% endif %}
 {{ form_error(error) }}
-<form method="post" action="{{ "/contracts/" ~ contract.id if contract else "/contracts" }}" class="form-page"{% if draft %} data-summary="이대로 저장"{% endif %}>
+<form method="post" action="{{ "/contracts/" ~ contract.id if contract else "/contracts" }}" class="form-page ask"{% if draft %} data-summary="이대로 저장"{% endif %}>
   {% if contract %}{{ rev_fields(contract, conflict, "/contracts/" ~ contract.id) }}{% else %}{{ form_token() }}{% endif %}
   {% if draft %}<input type="hidden" name="draft_job" value="{{ draft.job.id }}">{% endif %}
-  <section class="card boxed">
-    <h2>기본</h2>
-    <div class="fgrid">
-      {{ text_field(ont.prop("contract", "name"), "name", form.name, required=true, native_required=true, wide=true, error=error, placeholder="예: 가나 ESL 파트너 계약", help=mk.get("name")) }}
-      {% set plabel = ont.prop("contract", "party") ~ (" (" ~ ont.prop("contract", "orderer") ~ ")" if draft else "") %}{% set phelp = mk.get("party") or "계약 상대 회사 한 곳 (3자 계약의 다른 당사자는 아래 \"추가 당사자\")" %}
-      {% if contract %}{{ select_field(plabel, "party", party_choices, form.party, required=true, error=error, help=phelp) }}
-      {% else %}{{ customer_select(plabel, party_choices, form.new_customer, name="party", help=phelp, error=error) }}{% endif %}
-      {% set kopts = [("", "선택 안 함")] + (ont.CONTRACT_KINDS.items() | list) %}
-      {{ select_field(ont.prop("contract", "kind"), "kind", kopts, form.kind, error=error) }}
-      {{ select_field(ont.prop("contract", "our_role"), "our_role", [("", "선택 안 함")] + (ont.CONTRACT_ROLES.items() | list), form.our_role, error=error) }}
-      {{ select_field(ont.prop("contract", "status"), "status", ont.CONTRACT_STATUSES.items() | list, form.status, required=true, error=error, help="바꾸면 상태 이력에 날짜가 남아요.") }}
-      {{ select_field(ont.prop("contract", "owner"), "owner_user_id", owner_choices, form.owner_user_id) }}
-      {{ text_field(ont.prop("contract", "reviewers"), "reviewers", form.reviewers, placeholder="법무·기술 검토자") }}
-    </div>
-  </section>
-  <section class="card boxed">
-    <h2>기간·금액·조건</h2>
+  {# 처음 묻는 것은 이름과 상대 둘이다. 상태와 담당은 글로 보이고, 나머지는 묶음마다 접힌 줄이며 채워진 값을 말한다 (입력 쉽게 2). 접혀 있어도 모두 보내므로 저장해도 값이 지워지지 않는다.
+     계약서에서 읽은 값(draft)과 고치기의 기간·금액·조건은 봐야 하는 칸이라 펴서 연다 #}
+  {% set seen = conflict is not none %}
+  {% set who = namespace(name="담당 없음", parent="") %}{% for v, t in owner_choices if v and v | string == form.owner_user_id | string %}{% set who.name = t %}{% endfor %}{% for v, t in parent_choices if v and v | string == form.parent_id | string %}{% set who.parent = t %}{% endfor %}
+  {% set picked_opps = opportunity_options | selectattr("id", "in", form.opportunity_ids or []) | list | length %}{% set picked_projects = project_options | selectattr("id", "in", form.project_ids or []) | list | length %}
+  <div class="fgrid">
+    {{ text_field("계약 이름", "name", form.name, required=true, wide=true, error=error, placeholder="예: 가나 ESL 파트너 계약", help=mk.get("name")) }}
+    {% set plabel = "계약 상대" ~ (" (" ~ ont.prop("contract", "orderer") ~ ")" if draft else "") %}{% set phelp = mk.get("party") or "회사 한 곳. 3자 계약의 다른 곳은 \"이어진 것\"에 적어요." %}
+    {% if contract %}{{ select_field(plabel, "party", party_choices, form.party, required=true, error=error, help=phelp) }}
+    {% else %}{% call known(plabel, none if draft else known_customer(party_choices, form.new_customer, error, "party") | trim, "party", error) %}{{ customer_select(plabel, party_choices, form.new_customer, name="party", help=phelp, error=error) }}{% endcall %}{% endif %}
+    {% call known(ont.prop("contract", "status"), ont.CONTRACT_STATUSES.get(form.status), "status", error) %}{{ select_field(ont.prop("contract", "status"), "status", ont.CONTRACT_STATUSES.items() | list, form.status, required=true, error=error, help="바꾸면 상태 이력에 날짜가 남아요.") }}{% endcall %}
+    {% call known(ont.prop("contract", "owner"), who.name, "owner_user_id", error) %}{{ select_field(ont.prop("contract", "owner"), "owner_user_id", owner_choices, form.owner_user_id) }}{% endcall %}
+  </div>
+  <div class="folds">
+  {% set body %}
     <p class="help">모르는 칸은 비워 두면 화면에 "확인 필요"로 보여요.</p>
     <div class="fgrid">
       {{ text_field(ont.prop("contract", "signed_on"), "signed_on", form.signed_on, type="date", error=error, help=mk.get("signed_on")) }}
@@ -53,25 +51,37 @@
       {{ text_field(ont.prop("contract", "notice_days"), "notice_days", form.notice_days, error=error, placeholder="예: 90", help="종료일 며칠 전까지 알려야 해지되는지 (일)") }}
       {{ text_field(ont.prop("contract", "termination_note"), "termination_note", form.termination_note, rows=2, placeholder="예: 33.4조 상대방 90일 임의해지, 18.6조 해지 시 S/W 사용권 종료") }}
     </div>
-  </section>
-  <section class="card boxed">
-    <h2>{{ ont.prop("contract", "special_notes") }}</h2>
+  {% endset %}
+  {{ fold("기간·금액·조건", "계약일 · 기간 · 금액 · 부가세 · 대금 조건 · 자동 갱신 · 해지 통지", body, ["계약일 " ~ form.signed_on if form.signed_on else "", "시작 " ~ form.start_on if form.start_on else "", "종료 " ~ form.end_on if form.end_on else "",
+    "금액 " ~ form.amount if form.amount else "", "부가세" if form.vat_included else "", "대금 조건" if form.payment_terms else "", ont.prop("contract", "unit_price") if form.unit_price else "", "자동 갱신" if form.auto_renew else "",
+    "해지 통지 " ~ form.notice_days ~ "일" if form.notice_days else "", ont.prop("contract", "termination_note") if form.termination_note else ""] | select | list,
+    ("signed_on", "start_on", "end_on", "amount", "currency", "vat_included", "payment_terms", "unit_price", "auto_renew", "notice_days", "termination_note"), error, open=seen or draft or contract, id="terms") }}
+  {% set body %}
     <p class="help">기본 항목 밖에서 알아야 할 조항(지체상금·하자보수·보증·손해배상·해지 등)을 한 줄에 하나씩 적어요{% if draft %}. AI가 계약서에서 요약한 줄이에요. 계약서와 다르면 고쳐 주세요{% endif %}.</p>
     <div class="fgrid">{{ text_field(ont.prop("contract", "special_notes"), "special_notes", form.special_notes, rows=6, label_sr=true, placeholder="- 제12조 지체상금: 지체 1일당 계약금액의 0.075%") }}</div>
-  </section>
-  <section class="card boxed">
-    <h2>회신 대기</h2>
+  {% endset %}
+  {{ fold(ont.prop("contract", "special_notes"), "지체상금 · 하자보수 · 보증 · 손해배상 · 해지", body, [(form.special_notes.splitlines() | select | list | length) ~ "줄"] if form.special_notes else [], ("special_notes",), error, open=seen or draft, id="notes") }}
+  {% set kopts = [("", "선택 안 함")] + (ont.CONTRACT_KINDS.items() | list) %}
+  {% set body %}
+    <div class="fgrid">
+      {{ select_field(ont.prop("contract", "kind"), "kind", kopts, form.kind, error=error) }}
+      {{ select_field(ont.prop("contract", "our_role"), "our_role", [("", "선택 안 함")] + (ont.CONTRACT_ROLES.items() | list), form.our_role, error=error) }}
+      {{ text_field(ont.prop("contract", "reviewers"), "reviewers", form.reviewers, placeholder="법무·기술 검토자") }}
+    </div>
+  {% endset %}
+  {{ fold("종류와 검토", "계약 종류 · 우리 쪽 입장 · 검토자", body, [ont.CONTRACT_KINDS.get(form.kind) or "", ont.CONTRACT_ROLES.get(form.our_role) or "", "검토자 " ~ form.reviewers if form.reviewers else ""] | select | list, ("kind", "our_role", "reviewers"), error, open=seen, id="kind") }}
+  {% set body %}
     <div class="fgrid">
       {{ text_field(ont.prop("contract", "waiting_to"), "waiting_to", form.waiting_to, placeholder="누구에게") }}
       {{ text_field(ont.prop("contract", "waiting_since"), "waiting_since", form.waiting_since, type="date", error=error, help="보낸 날만 넣으면 대기 일수는 화면이 세요") }}
       {{ text_field(ont.prop("contract", "waiting_what"), "waiting_what", form.waiting_what, rows=2, placeholder="무엇을 보냈는지") }}
     </div>
-  </section>
-  <section class="card boxed">
-    <h2>연결</h2>
+  {% endset %}
+  {{ fold("회신 대기", "누구에게 · 보낸 날 · 무엇을", body, [form.waiting_to or "", "보낸 날 " ~ form.waiting_since if form.waiting_since else "", "보낸 것" if form.waiting_what else ""] | select | list, ("waiting_to", "waiting_since", "waiting_what"), error, open=seen, id="waiting") }}
+  {% set body %}
     {{ check_picker("opportunity_ids", ont.label("opportunity"), opportunity_options, form.opportunity_ids) }}
     {{ check_picker("project_ids", ont.label("project"), project_options, form.project_ids) }}
-    <div class="fgrid">{{ select_field(ont.prop("contract", "parent"), "parent_id", parent_choices, form.parent_id, error=error, help="서명 뒤 변경 계약이면 원 계약을 골라요 (서명 전 버전이 바뀌면 상세 화면의 \"계약서 판\"에 한 줄 더해요).") }}</div>
+    <div class="fgrid">{{ select_field(ont.prop("contract", "parent"), "parent_id", parent_choices, form.parent_id, error=error, help="서명 뒤 변경 계약이면 원 계약을 골라요 (서명 전 버전이 바뀌면 상세 화면의 \"계약서\"에 한 줄 더해요).") }}</div>
     <fieldset class="stack">
       <legend>{{ ont.prop("contract", "extra_parties") }} <span class="muted">(3자 계약일 때만)</span></legend>
       <div id="xp-rows" class="stack">
@@ -83,14 +93,17 @@
       </div>
       <p class="help">고르지 않은 줄은 저장하지 않아요. 더 필요하면 저장한 뒤 다시 고치기에서 한 줄씩 더해요.</p>
     </fieldset>
-  </section>
-  <section class="card boxed">
-    <h2>메모·보관</h2>
+  {% endset %}
+  {{ fold("이어진 것", ont.label("opportunity") ~ " · " ~ ont.label("project") ~ " · 원 계약 · 추가 당사자", body, [ont.label("opportunity") ~ " " ~ picked_opps ~ "건" if picked_opps else "", ont.label("project") ~ " " ~ picked_projects ~ "건" if picked_projects else "",
+    "원 계약 " ~ who.parent if who.parent else "", "추가 당사자 " ~ (form.parties | length) ~ "곳" if form.parties else ""] | select | list, ("opportunity_ids", "project_ids", "parent_id"), error, open=seen, id="links") }}
+  {% set body %}
     <div class="fgrid">
       {{ text_field(ont.prop("contract", "memo"), "memo", form.memo, rows=3) }}
       {{ text_field(ont.prop("contract", "storage_note"), "storage_note", form.storage_note, rows=2, help="열람 권한·비밀유지 표시·보관 기한은 보안팀 검토 뒤 정해요. 지금은 메모 자리만 있어요.") }}
     </div>
-  </section>
+  {% endset %}
+  {{ fold("메모·보관", "메모 · 보관 메모", body, ["메모" if form.memo else "", "보관 메모" if form.storage_note else ""] | select | list, ("memo", "storage_note"), error, open=seen, id="memo") }}
+  </div>
   {% if draft %}
   {% call summary_box() %}
     <li>{{ label }} 1건을 새로 만듦</li>
@@ -100,7 +113,7 @@
   {% endcall %}
   {{ save_bar("/contracts/upload" ~ (("?opportunity_id=" ~ (draft.job.input or {}).get("opportunity_id")) if (draft.job.input or {}).get("opportunity_id") else ""), "이대로 저장") }}
   {% else %}
-  {{ save_bar("/contracts/" ~ contract.id if contract else "/contracts") }}
+  {{ save_bar("/contracts/" ~ contract.id if contract else "/contracts", "저장" if contract else label ~ " 만들기", after=none if contract else "빈 값은 계약 화면에서 이어서 채워요.") }}
   {% endif %}
 </form>
 {% endblock %}

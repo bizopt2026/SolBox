@@ -10,48 +10,48 @@
 {% set has_outline = proposal.outline and proposal.outline.slides %}
 {% set grp = is_group(proposal) %}
 {% set who %}{% if grp %}<span class="badge tone-violet" data-code="group">{{ ont.PROPOSAL_GROUP_BADGE }}</span> {{ target_name(proposal) }}{% if proposal.group_customers %} · 보낼 고객 {{ proposal.group_customers | length }}곳{% endif %}{% if proposal.bm %} · 신규 사업 <a href="/bms/{{ proposal.bm_id }}">{{ proposal.bm.name }}</a>{% endif %}{% else %}<a href="/customers/{{ proposal.customer_id }}">{{ target_name(proposal) }}</a>{# 영업기회·프로젝트는 종류 이름을 붙이고, 수주로 이어져 이름이 같으면 한 번만 쓴다 (베타 점검 2026-11-27: 같은 이름이 세 번 나왔다) #}{% if proposal.opportunity and proposal.project and proposal.opportunity.name == proposal.project.name %} · <a href="/opportunities/{{ proposal.opportunity_id }}">{{ ont.label("opportunity") }}</a>·<a href="/projects/{{ proposal.project_id }}">{{ ont.label("project") }}</a> {{ proposal.project.name }}{% else %}{% if proposal.opportunity %} · {{ ont.label("opportunity") }} <a href="/opportunities/{{ proposal.opportunity_id }}">{{ proposal.opportunity.name }}</a>{% endif %}{% if proposal.project %} · {{ ont.label("project") }} <a href="/projects/{{ proposal.project_id }}">{{ proposal.project.name }}</a>{% endif %}{% endif %}{% endif %}{% endset %}
-<div class="detail-look prop-look">
 {% call page_header(title, crumbs=ui.crumbs("proposal", title), sub=who, cls="detail") %}{# 진행 상태는 띠와 단계 막대가 말한다: 배지로 또 적지 않는다 (직관성 개선 2027-01-01) #}
+  {% if can_delete %}
+  <span class="actions-danger">{{ confirm_link("/proposals/" ~ proposal.id ~ "/delete", ask="정말 삭제할까요? 만든 제안서 파일도 지워져요.") }}</span>
+  {% endif %}
 {% endcall %}
 {# 다음 동작은 띠에 하나. 대화 답변이 끝나면 띠 전체가 제자리에서 바뀐다 (id "primary-action", `_chat_live.html`) #}
 {% with ns_id="primary-action" %}{% include "_next_step.html" %}{% endwith %}
 {% if has_outline %}{% include "proposals/_unverified.html" %}{% endif %}{# 띠의 버튼이 고객용 만들기·내려받기일 때 #}
-{% if proposal.deck_name and not proposal.feasibility_done_on and not unresolved_check_count(proposal.outline) %}{# 확인할 곳을 다 본 뒤의 일이다 #}<p class="flow-hint"><b>사업성 검토를 마쳤나요?</b> 마친 날을 적으면 목표 실적에 들어가요. <a href="/proposals/{{ proposal.id }}?do=date#f-feasibility_done_on">날짜 적기</a></p>{% endif %}
+{% include "_flow.html" %}
+{% if proposal.deck_name and not proposal.feasibility_done_on and not unresolved_check_count(proposal.outline) %}{# 확인할 곳을 다 본 뒤의 일이다 #}<p class="flow-hint">사업성 검토를 마친 날을 적으면 목표 실적에 들어가요. <a href="/proposals/{{ proposal.id }}?do=date#f-feasibility_done_on">날짜 적기</a></p>{% endif %}
 {% include "proposals/_stepbar.html" %}
 {% if notice %}<p class="error" role="alert">{{ notice }}</p>{% endif %}
 {% include "proposals/_ai_status.html" %}
-{% set fj = proposal.active_job %}{% set failed = ont.JOB_KIND_STEP.get(fj.kind) if fj is not none and fj.status == "failed" else none %}{# 실패한 까닭과 다시 시도는 그 구역 안에 있다 #}
 {% macro section(key, title, rebuild=False) %}
 {% set st = steps | selectattr("key", "equalto", key) | first %}
-{% if st.state != "locked" or open_key == key or st.busy or failed == key %}{# 아직 못 가는 단계는 단계 길이 이름만 말한다: 빈 구역을 늘어놓지 않는다 #}
 <details class="card section" id="{{ key }}"{% if open_key == key %} open data-current{% endif %}{% if rebuild %} data-rebuild{% endif %} data-step="{{ st.state }}">
   <summary><span class="sec-no" aria-hidden="true">{{ "✓" if st.state == "done" else loop_no(key) }}</span><h2>{{ title }}</h2><span class="summary-line muted" id="summary-{{ key }}">{{ summaries[key] }}</span></summary>
   <div class="sec-body">{{ caller() }}</div>
 </details>
-{% endif %}
 {% endmacro %}
 {% macro loop_no(key) %}{{ ["target", "directions", "chat", "outline", "deck"].index(key) + 1 }}{% endmacro %}
-<div class="dgrid pgrid{{ " solo" if not pd }}">{# 방향을 고르기 전에는 오른쪽에 둘 것이 없다: 한 단 #}
+<div class="dgrid pgrid">
 <div class="dmain">
 {% call section("target", "대상") %}
   <dl class="props">
     {% if grp %}
     <dt>대상 종류</dt><dd><span class="badge tone-violet" data-code="group">{{ ont.PROPOSAL_GROUP_BADGE }}</span> <small class="muted">고객 여러 곳에 하는 하나의 공통 제안</small></dd>
     <dt>대상 그룹</dt><dd><strong>{{ target_name(proposal) }}</strong></dd>
-    <dt>신규 사업 ({{ ont.label("bm") }})</dt><dd class="new-biz">{% if proposal.bm %}<a href="/bms/{{ proposal.bm_id }}"><strong>{{ proposal.bm.name }}</strong></a>{% if proposal.bm.summary %} <small class="muted">{{ proposal.bm.summary }}</small>{% endif %}{% else %}<span class="muted">지정하지 않았어요 (대상 고치기에서 고를 수 있어요)</span>{% endif %}</dd>
+    <dt>신규 사업 ({{ ont.label("bm") }})</dt><dd class="new-biz">{% if proposal.bm %}<a href="/bms/{{ proposal.bm_id }}"><strong>{{ proposal.bm.name }}</strong></a>{% if proposal.bm.summary %} <small class="muted">{{ proposal.bm.summary }}</small>{% endif %}{% else %}<span class="muted">지정하지 않았어요 (대상 수정에서 고를 수 있어요)</span>{% endif %}</dd>
     <dt>보낼 고객 {{ proposal.group_customers | length }}곳</dt><dd>{% for c in proposal.group_customers %}<a href="/customers/{{ c.id }}">{{ c.name }}</a>{{ ", " if not loop.last }}{% else %}<span class="muted">없음 (예시로 읽을 고객을 붙이지 않았어요)</span>{% endfor %}</dd>
     {% else %}
     <dt>고객</dt><dd><a href="/customers/{{ proposal.customer_id }}">{{ target_name(proposal) }}</a></dd>
     <dt>{{ ont.label("project") }}</dt><dd>{% if proposal.project %}<a href="/projects/{{ proposal.project_id }}">{{ proposal.project.name }}</a>{% else %}<span class="muted">없음</span>{% endif %}</dd>
     <dt>{{ ont.label("opportunity") }}</dt><dd>{% if proposal.opportunity %}<a href="/opportunities/{{ proposal.opportunity_id }}">{{ proposal.opportunity.name }}</a>{% else %}<span class="muted">없음</span>{% endif %}</dd>
     {% endif %}
-    <dt>{{ ont.prop("proposal", "business_types") }}</dt><dd class="bt-row">{% if proposal.business_type_codes %}{{ bt_badges(proposal.business_type_codes) }}{% else %}<span class="muted">지정하지 않았어요 (대상 고치기에서 고를 수 있어요)</span>{% endif %}</dd>
+    <dt>{{ ont.prop("proposal", "business_types") }}</dt><dd class="bt-row">{% if proposal.business_type_codes %}{{ bt_badges(proposal.business_type_codes) }}{% else %}<span class="muted">지정하지 않았어요 (대상 수정에서 고를 수 있어요)</span>{% endif %}</dd>
     <dt>요청 메모</dt><dd>{% if proposal.request_memo %}{{ proposal.request_memo }}{% else %}<span class="muted">없음</span>{% endif %}</dd>
     <dt>후보 솔루션 {{ candidates | length }}개</dt><dd>{% for s in candidates %}<a href="/solutions/{{ s.id }}">{{ s.name }}</a>{% if is_candidate(s) %} {{ candidate_badge() }}{% endif %}{{ ", " if not loop.last }}{% else %}<span class="muted">제안 후보가 될 솔루션이 없어요.</span>{% endfor %}</dd>
   </dl>
   {% set tf = target_form if target_form is defined else none %}
   <details class="edit-target"{% if edit_target %} open{% endif %}>
-    <summary>대상 고치기</summary>
+    <summary>대상 수정</summary>
     <form method="post" action="/proposals/{{ proposal.id }}/target" class="fgrid">
       <div class="wide">{{ rev_fields(proposal, target_conflict if target_conflict is defined else none, "/proposals/" ~ proposal.id) }}</div>
       {% if target_error is defined and target_error %}<p class="error wide" role="alert">{{ target_error }}</p>{% endif %}
@@ -93,12 +93,12 @@
   {% with back="" %}{% include "proposals/_deck.html" %}{% endwith %}
 {% endcall %}
 </div>
-{% if pd %}<aside class="daside" aria-label="고른 방향과 출처">
+<aside class="daside" aria-label="제안 맥락">
   {% if pd %}
   {% set pnum = number_sources(pd) %}
   {% set pchecks = check_items(pd.needs_check) %}
   <section class="card stack ctx-direction" aria-label="선택한 방향">
-    <div class="card-head"><h2>고른 방향</h2><a href="#directions">바꾸기</a></div>
+    <div class="card-head"><h2>선택한 방향</h2><a href="#directions">바꾸기</a></div>
     <div class="dir sel">
       <h3>{{ pd.title }}</h3>
       {% if pd.summary %}<p class="dir-text">{{ pd.summary }}</p>{% endif %}
@@ -107,24 +107,6 @@
     </div>
   </section>
   {% endif %}
-  {% set srcs = namespace(paths=[]) %}
-  {% if has_outline and open_key in ("outline", "deck") %}
-    {% for s in proposal.outline.slides %}{% for p in (s.sources or []) %}{% if p not in srcs.paths %}{% set srcs.paths = srcs.paths + [p] %}{% endif %}{% endfor %}{% endfor %}
-  {% elif pd %}{% set srcs.paths = pnum.sources %}{% endif %}
-  {% if srcs.paths %}
-  <section class="card stack ctx-sources" aria-label="출처">
-    <div class="card-head"><h2>출처</h2><span class="count">{{ srcs.paths | length }}</span></div>
-    <ol class="src-rows">{% for path in srcs.paths %}{% set d = src(path) %}<li>{% if d.url %}<a href="{{ d.url }}">{% else %}<span class="src-row">{% endif %}<span class="src-label">{{ d.label }}{% if d.flag %} <span class="badge {{ d.tone }}">{{ d.flag }}</span>{% endif %}</span>{% if d.kind %}<small class="muted">{{ d.kind }}</small>{% endif %}{% if d.url %}</a>{% else %}</span>{% endif %}</li>{% endfor %}</ol>
-  </section>
-  {% endif %}
-</aside>{% endif %}
-  {# 자주 보지 않는 것은 한곳에 접는다. 스크립트 없이 펴진다 #}
-  <details class="formsec more-fold" id="more"{% if request.query_params.get("more") %} open{% endif %}>
-    <summary>더 보기 <span class="muted">참고한 자료 · 적용한 지침 · 이어진 것 · 이력{% if can_delete %} · 지우기{% endif %}</span></summary>
-    <div class="more-body">
-  {{ material_card("proposal", proposal, add=false) }}
-  {% if related %}{{ related_card(related) }}{% endif %}
-  {% include "_link_history.html" %}{% include "_text_history.html" %}
   {% set sk = (proposal.outline.get("skills") if has_outline else None) or {} %}
   {% if sk.get("status") in ("applied", "none", "failed") %}
   <section class="card stack ctx-skills" aria-label="적용한 작성 지침">
@@ -138,9 +120,19 @@
     {% endif %}
   </section>
   {% endif %}
-    {% if can_delete %}<p class="more-delete"><span class="actions-danger">{{ confirm_link("/proposals/" ~ proposal.id ~ "/delete", "지우기", ask=josa(title, "을/를") ~ " 지울까요? 만든 제안서 파일도 함께 지워져요. 되돌릴 수 없어요.") }}</span></p>{% endif %}
-    </div>
-  </details>
-</div>
+  {% set srcs = namespace(paths=[]) %}
+  {% if has_outline and open_key in ("outline", "deck") %}
+    {% for s in proposal.outline.slides %}{% for p in (s.sources or []) %}{% if p not in srcs.paths %}{% set srcs.paths = srcs.paths + [p] %}{% endif %}{% endfor %}{% endfor %}
+  {% elif pd %}{% set srcs.paths = pnum.sources %}{% endif %}
+  {% if srcs.paths %}
+  <section class="card stack ctx-sources" aria-label="출처">
+    <div class="card-head"><h2>출처</h2><span class="count">{{ srcs.paths | length }}</span></div>
+    <ol class="src-rows">{% for path in srcs.paths %}{% set d = src(path) %}<li>{% if d.url %}<a href="{{ d.url }}">{% else %}<span class="src-row">{% endif %}<span class="src-label">{{ d.label }}{% if d.flag %} <span class="badge {{ d.tone }}">{{ d.flag }}</span>{% endif %}</span>{% if d.kind %}<small class="muted">{{ d.kind }}</small>{% endif %}{% if d.url %}</a>{% else %}</span>{% endif %}</li>{% endfor %}</ol>
+  </section>
+  {% endif %}
+  {{ material_card("proposal", proposal, add=false) }}
+  {% if related %}{{ related_card(related) }}{% endif %}
+  {% include "_link_history.html" %}{% include "_text_history.html" %}
+</aside>
 </div>
 {% endblock %}

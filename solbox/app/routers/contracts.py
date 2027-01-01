@@ -57,8 +57,12 @@ def _picks(db: Session, user: User):
 
 @redraws
 def _form_page(request: Request, db: Session, user: User, form: dict, contract: Contract | None = None, error=None, conflict=None, draft=None):
+    picks = _picks(db, user)
+    owner = db.get(User, contract.owner_user_id) if contract is not None and contract.owner_user_id is not None else None
+    if owner is not None and not owner.is_active:  # 사용 중지된 담당도 고를 것에 남긴다: 다른 칸만 고쳐 저장해도 담당이 지워지지 않는다
+        picks["owner_choices"].append((owner.id, f"{owner.name or owner.username} (사용 중지)"))
     return render(request, "contracts/form.html", status_code=409 if conflict else 400 if error else 200,
-                  form=form, contract=contract, error=error, conflict=conflict, draft=draft, **_picks(db, user))
+                  form=form, contract=contract, error=error, conflict=conflict, draft=draft, **picks)
 
 
 async def _read_form(request: Request) -> dict:
@@ -126,7 +130,7 @@ async def create(request: Request, user: User = Depends(require_user), db: Sessi
     raw = await _read_form(request)
     job = _usable_draft(db, user, parse_id(raw["draft_job"]))
     nc = new_customer.read(db, raw["party"], raw["typed"].name, raw["typed"].seen, "party", CUSTOMER_PARTY)
-    values, error = ct.parse_form(db, raw, new_party=nc.wanted)
+    values, error = ct.parse_form(db, raw, new_party=nc.wanted, user=user)
     error, customer = nc.error or error, None
     if not error and nc.wanted:
         customer, error = nc.make(db, user, "party")
@@ -147,7 +151,7 @@ async def create(request: Request, user: User = Depends(require_user), db: Sessi
     db.commit()
     if customer is not None:
         mirror.sync(customer)
-    return once.done(notices.redirect(f"/contracts/{c.id}", "created"))
+    return once.done(notices.redirect(f"/contracts/{c.id}", "created.contract"))
 
 
 # ---- 계약서 올리기 (2026-12-21): 올림 → AI 작업 → 확인 화면 → 저장 ----
@@ -264,11 +268,13 @@ def edit_form(contract_id: int, request: Request, user: User = Depends(require_u
 async def update(contract_id: int, request: Request, user: User = Depends(require_user), db: Session = Depends(get_db), rev: Rev = Depends(rev_form)):
     c = get_or_404(db, Contract, contract_id)
     raw = await _read_form(request)
-    values, error = ct.parse_form(db, raw, c)
+    values, error = ct.parse_form(db, raw, c, user=user)
     if conflict := guards.check_rev(c, rev):
         return _form_page(request, db, user, raw, c, conflict=conflict)
     if error:
         return _form_page(request, db, user, raw, c, error=error)
+    if values["parent_id"] is None and c.parent is not None and not visibility.sees(db, user, c.parent):
+        values["parent_id"] = c.parent_id  # 고를 것에 없던(볼 수 없는) 원 계약은 이 사람이 비운 것이 아니다 (`_links` 와 같은 규칙)
     ct.apply_values(c, values, user)
     c.extra_parties = ct.parse_parties(db, raw["party_kinds"], raw["party_roles"])
     _links(db, user, c, raw)

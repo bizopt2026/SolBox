@@ -86,7 +86,7 @@ def test_extract_fills_form_and_save_keeps_only_values(app, user_client, db, set
         "signed_on": "2027-01-05", "start_on": "2027-01-10", "end_on": "2027-12-31", "amount": "3.5억", "vat_included": "no",
         "payment_terms": "선급금 30%", "special_notes": "- 제12조 지체상금", "opportunity_ids": [str(o.id)]}, follow_redirects=False)
     contract = db.scalars(select(Contract)).one()
-    assert nloc(r) == f"/contracts/{contract.id}?notice=created"
+    assert nloc(r) == f"/contracts/{contract.id}?notice=created.contract"
     assert contract.source_file == "계약서.txt" and contract.special_notes == "- 제12조 지체상금" and contract.payment_terms == "선급금 30%"
     assert contract.signed_on.isoformat() == "2027-01-05" and [x.id for x in contract.opportunities] == [o.id]
     db.expire_all()
