@@ -1,0 +1,98 @@
+"""수주로 바꾼 뒤의 되돌리기 (2027-01-01, 모양 규칙 7-9 다의 9): 한 번 묻고, 전 단계와 적기 전 값으로. 이름은 모두 지어낸 것이다."""
+import html
+import re
+from datetime import timedelta
+
+import pytest
+
+from app.models import Opportunity, OpportunityStageChange, Project
+from tests.test_next_step_screens import _opp, world  # noqa: F401  (world 는 고정 장치)
+
+
+def _win(me, o, **kw):
+    data = {"stage": "won", "reason": "other", "won_approved_on": "", "won_amount": "", "joint": "1", **kw}
+    return me.post(f"/opportunities/{o.id}/close", data=data, follow_redirects=False).headers["location"]
+
+
+def _undo(page):
+    """알림 옆 되돌리기: (묻는 글, 보낼 칸). 없으면 None."""
+    m = re.search(r'<form method="post" action="[^"]+/stage" class="stage-undo"([^>]*)>(.*?)</form>', page, re.S)
+    if not m:
+        return None
+    ask = re.search(r'data-confirm="([^"]*)"', m[1])
+    return html.unescape(ask[1]) if ask else None, dict(re.findall(r'name="(\w+)" value="([^"]*)"', m[2]))
+
+
+def _state(db, o):
+    db.expire_all()
+    o = db.get(Opportunity, o.id)
+    return o.stage, o.won_approved_on, o.won_amount, o.joint_win, o.joint_with or "", o.close_reason or "", o.close_note or ""
+
+
+PLAIN = ("negotiating", None, None, False, "", "", "")
+PROJECT = {"project_offer": "1", "make_project": "1", "project_name": "주차장 구축"}
+
+
+@pytest.mark.parametrize("typed,ask", [
+    ({}, "협상으로 되돌릴까요?"),
+    (PROJECT, "협상으로 되돌릴까요? 함께 만든 프로젝트는 남아요."),
+    ({"won_approved_on": "2027-01-04", "won_amount": "3.2억"}, "협상으로 되돌릴까요? 방금 적은 결재일, 금액은 지워져요."),
+    ({**PROJECT, "won_approved_on": "2027-01-04", "won_amount": "3.2억", "joint_win": "on", "joint_with": "협력사", "note": "메모"},
+     "협상으로 되돌릴까요? 방금 적은 결재일, 금액, 공동 수주 표시는 지워지고 함께 만든 프로젝트는 남아요."),
+])
+def test_win_can_be_undone_after_one_question(world, db, typed, ask):
+    me, o = world["me"], _opp(db, world, stage="negotiating", amount=350000000)
+    page = me.get(_win(me, o, **typed)).text
+    assert "수주는 저장됐어요." in page and _state(db, o)[0] == "won"
+    said, fields = _undo(page)
+    assert said == ask and fields == {"stage": "negotiating", "undo": "1", "seen": "won"}
+    r = me.post(f"/opportunities/{o.id}/stage", data=fields, follow_redirects=False)
+    done = me.get(r.headers["location"]).text
+    assert _state(db, o) == PLAIN and "협상으로 되돌렸어요." in done and _undo(done) is None  # 되돌린 결과에는 다시 달지 않는다
+    assert db.query(Project).count() == (1 if "make_project" in typed else 0)
+    assert db.query(OpportunityStageChange).filter_by(opportunity_id=o.id, to_stage="won").count() == 0  # 왕복은 이력에도 남지 않는다
+
+
+def test_values_from_before_come_back(world, db):
+    """전에 적어 둔 확정 금액이 있었으면 그 값으로 돌아간다."""
+    me, o = world["me"], _opp(db, world, stage="negotiating", won_amount=100000000)
+    _, fields = _undo(me.get(_win(me, o, won_approved_on="2027-01-04", won_amount="3.2억")).text)
+    me.post(f"/opportunities/{o.id}/stage", data=fields)
+    assert _state(db, o)[:3] == ("negotiating", None, 100000000)
+
+
+def test_what_was_changed_later_is_kept(world, db):
+    """수주로 바꾼 뒤 결재일을 따로 고쳤으면 단계만 되돌리고 고친 값은 둔다."""
+    me, o = world["me"], _opp(db, world, stage="negotiating")
+    _, fields = _undo(me.get(_win(me, o, won_approved_on="2027-01-04", won_amount="3.2억")).text)
+    o = db.get(Opportunity, o.id)
+    db.refresh(o)
+    me.post(f"/opportunities/{o.id}/win-date", data={"won_approved_on": "2027-01-05", "won_amount": "3.2억"})
+    me.post(f"/opportunities/{o.id}/stage", data=fields)
+    assert str(_state(db, o)[1]) == "2027-01-05" and _state(db, o)[0] == "negotiating"
+
+
+def test_someone_elses_or_old_win_keeps_its_values(world, db):
+    me, o = world["me"], _opp(db, world, stage="negotiating")
+    _, fields = _undo(me.get(_win(me, o, won_approved_on="2027-01-04", won_amount="3.2억")).text)
+    row = db.query(OpportunityStageChange).filter_by(opportunity_id=o.id, to_stage="won").one()
+    row.changed_at -= timedelta(days=1)
+    db.commit()
+    me.post(f"/opportunities/{o.id}/stage", data=fields)
+    assert str(_state(db, o)[1]) == "2027-01-04"
+
+
+def test_undo_does_not_cover_a_later_move(world, db):
+    """그 사이 단계가 또 바뀌었으면 되돌리지 않고 알린다."""
+    me, o = world["me"], _opp(db, world, stage="negotiating")
+    _, fields = _undo(me.get(_win(me, o)).text)
+    me.post(f"/opportunities/{o.id}/stage", data={"stage": "hold", "seen": "won"})
+    r = me.post(f"/opportunities/{o.id}/stage", data=fields, follow_redirects=False)
+    assert "stage_moved" in r.headers["location"] and _state(db, o)[0] == "hold"
+
+
+def test_fixing_a_won_record_has_no_stage_undo(world, db):
+    """이미 수주인 건에서 사유만 고쳤으면 단계를 되돌리는 버튼이 없다."""
+    me, o = world["me"], _opp(db, world, stage="negotiating")
+    _win(me, o)
+    assert _undo(me.get(_win(me, o, reason="price")).text) is None

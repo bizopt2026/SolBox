@@ -284,3 +284,4 @@ flowchart LR
 | 2027-01-01 | 상세의 단계 길 조각 `_look_stage.html`(솔루션), `solutions/_key_info.html`·`_dept_ai.html`, `contracts/_key_info.html`. DB 변경 없음 | 솔루션·계약 상세 새 모양 PR |
 | 2027-01-01 | `projects/`·`partners/`·`needs/` 의 `_key_info.html`, 프로젝트 상세가 `next_step.won_state` 를 같이 씀, 파트너 띠의 주소 `#solutions`. DB 변경 없음 | 프로젝트·파트너·니즈 상세 새 모양 PR |
 | 2027-01-01 | 제안 만들기 `POST /proposals` 의 `opportunity_id` 가 `new`("새로 시작하는 제안이에요")도 받음. 칸이 비어 오고 진행 중인 건이 둘 이상이면 되묻고, 칸이 없으면 전과 같음. 새 모듈·DB 변경 없음 | 처음 쓰는 사람 네 줄 PR |
+| 2027-01-01 | `said.saved_with_win`·`ask_undo_win`: 수주로 바꾼 뒤 되돌리기의 물음과 함께 적은 값. 주소는 단계 버튼의 되돌리기와 같음. DB 변경 없음 | 수주 되돌리기 PR |
