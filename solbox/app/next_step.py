@@ -389,15 +389,19 @@ def todo_line(o: Opportunity, step: NextStep | None, code: str) -> tuple[str, Ac
 # ---- 솔루션 ----
 
 def _solution(s: Solution, mine: list[Proposal]) -> NextStep:
-    """`mine`: 이 사람이 만든, 이 솔루션이 든 제안 (번호순). 남이 만들던 제안을 "이어서 완성해요" 라고 하지 않는다."""
+    """`mine`: 이 사람이 만든, 이 솔루션이 든 제안 (번호순). 남이 만들던 제안을 "이어서 완성해요" 라고 하지 않는다.
+    보류한 솔루션은 새 제안을 권하지 않는다: 만들던 것만 이어서 하고, 없으면 멈춘 것이라고 말한다 (제안 후보에서도 빠진다, `proposals.candidate_condition`)."""
     url = f"/solutions/{s.id}"
-    new = Action("새 제안 만들기", f"/proposals/new?solution_id={s.id}")
+    held = s.stage == ontology.STAGE_HOLD
+    new = None if held else Action("새 제안 만들기", f"/proposals/new?solution_id={s.id}")
     making = [p for p in mine if p.status != ontology.PROPOSAL_STATUS_DECK]
     if making:
         return NextStep("proposal_open", "만들던 제안을 이어서 써요.", "제안 이어 하기", url, Action("제안 이어 하기", f"/proposals/{making[-1].id}"), new, when=f"만들던 제안 {len(making)}건")
     ready = [p for p in mine if p.opportunity_id is None and not is_group(p)]
     if ready:
         return NextStep("no_opportunity", Say("영업기회로 만들어요.", "만들어 두면 진행을 관리할 수 있어요."), "영업기회 만들기", url, Action("영업기회 만들기", f"/opportunities/new?proposal_id={ready[-1].id}"), new, when=ontology.PROPOSAL_STATUSES[ontology.PROPOSAL_STATUS_DECK])
+    if held:
+        return NextStep("closed", Say("지금은 멈춘 솔루션이에요.", "다시 쓰려면 아래에서 준비 단계를 골라요."), ontology.STAGES[s.stage], url, when=ontology.STAGES[s.stage])
     return NextStep("propose", Say("필요한 고객에게 제안해요.", "고객을 고르면 AI가 제안 방향을 만들어요."), "제안 만들기", url, replace(new, label="제안 만들기"), when=ontology.STAGES.get(s.stage, ""))
 
 
@@ -603,11 +607,12 @@ def _mine(f, me: User | None) -> bool:
     return f.owner_user_id is None and owner_matches_name(f.owner, (me.name or me.username or "").strip())
 
 
-def for_activity(activity, choices: list[Opportunity], linked: Iterable[Opportunity], mine_to_review: bool = False, today: date | None = None, me: User | None = None) -> NextStep | None:
+def for_activity(activity, choices: list[Opportunity], linked: Iterable[Opportunity], mine_to_review: bool = False, today: date | None = None, me: User | None = None, writer: str = "") -> NextStep | None:
     """활동 기록 하나 (볼 수 있는 기록만 넘긴다). 위에서부터 처음 맞는 줄. `choices` = 이 기록을 붙일 수 있는 영업기회(`activity_attach.choices`),
     `linked` = 이 기록이나 그 니즈가 이미 이어진 영업기회. 둘 다 볼 수 있는 것만. 남은 할 일은 내 것 중 기한이 빠른 것 하나를 "끝냈어요" 버튼과 함께 말하고, 그동안 할 수 있는 다른 일은 보조 버튼에 둔다.
     내 것이 없으면 담당이 없는 일을 "내 담당으로 받기" 와 함께 말한다 (받으면 "끝냈어요" 로 바뀐다. 홈의 받기와 같은 길이라 그 사이 남이 받은 줄은 건드리지 않는다).
-    남의 할 일(`me` 가 아닌 사람이 담당)은 내가 할 일이 더 없을 때만 누구 것인지와 함께 보이고, 버튼은 보통 버튼이며 누르면 한 번 묻는다."""
+    남의 할 일(`me` 가 아닌 사람이 담당)은 내가 할 일이 더 없을 때만 누구 것인지와 함께 보이고, 버튼은 보통 버튼이며 누르면 한 번 묻는다.
+    `writer` = 기록한 사람의 이름 (확인 전 회의록을 남이 열었을 때 누가 확인할 차례인지)."""
     from app import ui
     from app.activity_attach import no_customer, waiting
 
@@ -615,8 +620,8 @@ def for_activity(activity, choices: list[Opportunity], linked: Iterable[Opportun
     who = Action("고객 고르기", f"{url}?do=customer#next-step", form="customer")
     if mine_to_review:  # 파란 버튼은 본문의 "확인함" 하나
         return NextStep("review", Say("AI가 정리했어요.", "읽고 맞으면 아래 \"확인함\"을 눌러요."), "확인하기", url)
-    if activity.review_state == "pending":
-        return None
+    if activity.review_state == "pending":  # 남이 확인할 차례: 누구를 기다리는지 말하고 버튼은 두지 않는다
+        return NextStep("waiting", Say(f"{writer}님이 확인할 차례예요." if writer else "기록한 사람이 확인할 차례예요.", "확인하면 할 일과 고객 니즈가 나와요."), "확인 기다리는 중", url)
     if needs:
         n, make = len(needs), f"/opportunities/new?customer_id={needs[0].customer_id}" + "".join(f"&need_id={x.id}" for x in needs)
         if not choices:
@@ -671,7 +676,9 @@ def _attach(url: str, to: Opportunity) -> Action:
 
 
 def for_intake(db: Session, intake: Intake, archived: bool, can_transcribe: bool) -> NextStep | None:
-    """올린 파일 묶음 하나 (주인에게만 보이는 화면). 저장한 뒤에는 새로 생긴 솔루션으로 이어 준다."""
+    """올린 파일 묶음 하나 (주인에게만 보이는 화면). 저장한 뒤에는 새로 생긴 솔루션이나 저장한 기록으로 이어 주고, 뺀 것이 있으면 건수로 말한다 (2027-01-01)."""
+    from app import intake as intake_lib
+
     url = f"/intake/{intake.id}"
     analyze, more = f"{url}/analyze", Action("+ 더 올리기", "/intake/new")
     if archived:
@@ -681,17 +688,27 @@ def for_intake(db: Session, intake: Intake, archived: bool, can_transcribe: bool
     if intake.status == "uploaded":
         if intake.source == "cards":
             return NextStep("columns", "어느 열이 이름과 회사인지 골라요.", "열 고르기", url, Action("열 고르기", f"{url}#cards-map"))
-        return NextStep("start", "올린 파일을 AI가 읽고 정리안을 만들어요.", "정리 시작", url, Action("정리 시작", url, post=analyze, ai=True))
+        return NextStep("start", "올린 파일을 읽고 AI 초안을 만들어요.", "정리 시작", url, Action("정리 시작", url, post=analyze, ai=True))
+    if intake.status == "failed" and (said := intake_lib.unreadable_advice(intake)):  # 읽을 수 없는 형식뿐이면 다시 정리해도 같다: 바꿔서 올리게 한다
+        return NextStep("unreadable", Say("파일을 바꿔서 다시 올려요.", said), "다시 올리기", url, Action("다시 올리기", "/intake/new"), tone="warn")
     if intake.status == "failed":
         return NextStep("failed", Say("정리하지 못했어요.", "까닭을 보고 다시 해요."), "다시 정리", url, Action("다시 정리", f"{url}#retry"), tone="warn")
     if intake.status == "ready":
-        return NextStep("ready", Say("정리안이 준비됐어요.", "확인하고 저장하면 등록돼요."), "정리안 확인", url, Action("정리안 확인", f"{url}#plan-cards"))
+        return NextStep("ready", Say("AI 초안이 준비됐어요.", "확인하고 저장하면 등록돼요."), "AI 초안 확인", url, Action("AI 초안 확인", f"{url}#plan-cards"))
     if intake.status == "applied":
+        left = intake_lib.left_out(intake)
         made = list(db.scalars(select(Solution).where(Solution.origin_type == ontology.ORIGIN_INTAKE, Solution.origin_id == intake.id, Solution.candidate_since.is_(None)).order_by(Solution.id)))
         if made:
             say = Say(f"솔루션 {len(made)}개를 등록했어요.", "하나를 열어 제안을 만들어요.") if len(made) > 1 else Say("솔루션을 등록했어요.", "열어서 제안을 만들어요.")
-            return NextStep("made", say, "솔루션 보기", url, Action("등록한 솔루션 보기", f"/solutions/{made[0].id}"), more)
-        return NextStep("done", Say("모두 저장했어요.", "더 올릴 자료가 있으면 이어서 올려요."), "더 올리기", url, more)
+            return NextStep("made", say, "솔루션 보기", url, Action("등록한 솔루션 보기", f"/solutions/{made[0].id}"), more, note=left)
+        saved = [e for e in intake.result or [] if e.get("id") is not None and e.get("type") in ontology.TYPES and ontology.TYPES[e["type"]].detail_url]
+        if not saved:
+            return NextStep("none", Say("저장한 기록이 없어요.", "파일은 그대로 있어요."), "더 올리기", url, more, note=left)
+        count = intake_lib.saved_count(intake)
+        say = "모두 저장했어요." if count is None else f"{count[0]}건을 저장했어요." if count[0] == count[1] else f"{count[1]}건 가운데 {count[0]}건을 저장했어요."
+        if len(saved) == 1:
+            return NextStep("done", Say(say, "열어서 이어 가요."), "기록 보기", url, Action("저장한 기록 보기", ontology.detail_url(saved[0]["type"], saved[0]["id"])), more, note=left)
+        return NextStep("done", Say(say, "열어서 이어 가요."), "기록 보기", url, Action("저장한 기록 보기", f"{url}#saved"), more, note=left)
     if intake.status == "discarded":
         return NextStep("discarded", Say("버린 묶음이에요.", "파일은 그대로 있어요."), "버림", url, more)
     return None

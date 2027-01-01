@@ -505,7 +505,7 @@ def win_notice(opp: Opportunity, before: dict, today, head: str = "", guess: boo
     if head and (year is None or year == today.year or "won_approved_on" not in changed) and not guess:
         return "won_converted" if head == "project" else f"opportunity_stage.{opp.stage}"
     if not head:
-        head = "date" if "won_approved_on" in changed or not changed else "amount" if "won_amount" in changed else "joint" if opp.joint_win else "alone"
+        head = "date" if "won_approved_on" in changed or not changed else "amount" if "won_amount" in changed else "partner" if "joint_win" not in changed else "joint" if opp.joint_win else "alone"
         if head == "date" and year == today.year and not guess:
             return "opp_win_saved"
     return "opp_win." + "-".join([head, str(year) if year and year != today.year else "now" if year else "wait", *(["guess"] if guess else [])])
@@ -577,6 +577,13 @@ def apply_stage(opp: Opportunity, stage: str, reason: str = "", note: str = "") 
     else:
         opp.close_reason = ""
         opp.close_note = ""
+
+
+def undo_from(db: Session, opp: Opportunity, prev: str, user_id) -> int | None:
+    """알림 옆 "되돌리기"를 낼 수 있으면 그 단계 변경의 이력 번호, 아니면 None: 마지막 단계 변경이 내가 `prev` 에서 지금 단계로 옮긴 것일 때만.
+    화면은 이 번호를 `change` 로 보내고, 저장은 그 번호가 아직 마지막인지 다시 본다 (단계 이름이 같아도 그 사이 다시 바뀐 것이면 멈춘다)."""
+    last = db.scalar(select(OpportunityStageChange).where(OpportunityStageChange.opportunity_id == opp.id).order_by(OpportunityStageChange.id.desc()).limit(1))
+    return last.id if last is not None and user_id is not None and (last.from_stage, last.to_stage, last.changed_by_id) == (prev, opp.stage, user_id) else None
 
 
 def just_left(db: Session, opp: Opportunity, stage: str, user_id) -> tuple[str, str] | None:

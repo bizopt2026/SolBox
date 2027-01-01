@@ -137,6 +137,7 @@ class Pressed:
     off: int = 0  # AI가 꺼져 있어 기록하지 못한 긴 메모
     unlinked: int = 0  # 적은 고객 이름이 등록된 고객이 아니라 잇지 않은 수 (바로 저장한 것만. AI 정리는 확인할 때 고른다)
     again: int = 0  # 이미 정리 중이거나 기록한 메모
+    unseen: int = 0  # 짧은 메모로 보이지 않았던 짧은 메모: 내용 그대로 팀이 보므로 저장하지 않고 다시 보여 준다
 
 
 def _lock(db: Session, user: User) -> None:
@@ -171,7 +172,9 @@ def _forget_text(db: Session, job_id: int | None, memo_id: int) -> None:
 
 def press(db: Session, user: User, ids, values: dict[int, dict[str, str]], *, ai_off: bool, keep_only: bool = False) -> Pressed:
     """`기록`: 짧은 메모는 바로 저장하고 나머지는 AI 정리에 건다. `keep_only` 는 `원문만 보관`(AI에 보내지 않고 원문은 본인만 본다).
-    이미 정리 중이거나 기록한 메모는 건너뛴다 (두 번 눌러도, 창 두 개에서 눌러도 한 건). `values` = {메모 번호: {"customer","kind","date"}}."""
+    이미 정리 중이거나 기록한 메모는 건너뛴다 (두 번 눌러도, 창 두 개에서 눌러도 한 건). `values` = {메모 번호: {"customer","kind","date","saw"}}.
+    `saw` 는 누른 화면이 그 줄을 어떻게 보였는지("long"·"short"). 짧은 메모는 내용 그대로 팀이 보므로, 짧은 메모로 보고 누른 것만 저장한다: 긴 메모로 보였거나(그사이 짧아졌다)
+    값이 없으면(옛 화면) 저장하지 않고 센다 (`unseen`). 긴 메모와 `keep_only` 는 원문을 본인만 보므로 묻지 않는다."""
     out = Pressed()
     _lock(db, user)
     memos = _own(db, user, ids)
@@ -182,6 +185,9 @@ def press(db: Session, user: User, ids, values: dict[int, dict[str, str]], *, ai
             out.again += 1
             continue
         got = values.get(memo.id, {})
+        if not keep_only and not needs_ai(memo) and got.get("saw") != SHORT:
+            out.unseen += 1
+            continue
         kind = got.get("kind") if got.get("kind") in ontology.ACTIVITY_KINDS else default_kind(memo)
         day = memo_batch.parse_day(got.get("date", "")) or memo_batch.guess_day(memo)
         name = (got.get("customer") or "").strip()[:200]

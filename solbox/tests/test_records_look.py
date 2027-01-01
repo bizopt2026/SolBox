@@ -88,7 +88,7 @@ def test_memo_band_has_one_thing_at_a_time(user_client, client, db):
     assert "띵즈와 이어요" in band(user_client.get("/memos").text)
     _send(client, _key(db), [TODO])
     html = user_client.get("/memos").text
-    assert "남길 메모를 골라요" in band(html) and "전사록 원문은 나만 봐요" in band(html) and primaries(html) == []
+    assert "남길 메모를 골라요" in band(html) and "긴 메모의 원문은 나만 봐요. 짧은 메모는 내용 그대로 팀이 봐요." in band(html) and primaries(html) == []
     _waiting(db)
     html = user_client.get("/memos").text
     assert "회의록 1건을 확인해요" in band(html) and primaries(html) == ["확인하기"]

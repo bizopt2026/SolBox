@@ -391,7 +391,7 @@ def test_intake_review_redo_is_collapsed_disclosure(user_client, db, settings):
     it = ready_bundle(db, settings, [("a.txt", b"x")])
     page = user_client.get(f"/intake/{it.id}").text
     assert '<section class="side-sec redo-box"' in page and '<details class="text-act"><summary>메모를 적고 다시 정리</summary>' in page  # 접혀 있다
-    assert "다시 정리하면 지금 정리안(고친 내용 포함)은 지워지고" in page and ">이 묶음 버리기</a>" in page
+    assert "다시 정리하면 지금 AI 초안(고친 내용 포함)은 지워지고" in page and ">이 묶음 버리기</a>" in page
 
 
 # ---- D13 계정 화면 ----

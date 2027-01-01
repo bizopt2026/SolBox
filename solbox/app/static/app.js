@@ -309,7 +309,7 @@
       dlg.id = "keys-dialog";
       dlg.className = "keys-dialog";
       dlg.setAttribute("aria-labelledby", "keys-dialog-h");
-      var rows = [["/", "전체 검색칸으로"], ["Ctrl + K", "어디서든 전체 검색"], ["j · k", "목록에서 다음·앞 줄 (Enter 로 열기)"], ["x", "후속 조치 줄에서 완료로 표시"], ["n", "목록에서 새로 만들기"], ["w", "활동 기록 쓰기 (상세 화면이면 그 기록이 이어져요)"], ["Esc", "되묻기·이 창 닫기"], ["?", "이 표 열기"]];
+      var rows = [["/", "전체 검색칸으로"], ["Ctrl + K", "어디서든 전체 검색"], ["j · k", "목록에서 다음·앞 줄 (Enter 로 열기)"], ["x", "할 일 줄에서 완료로 표시"], ["n", "목록에서 새로 만들기"], ["w", "활동 기록 쓰기 (상세 화면이면 그 기록이 이어져요)"], ["Esc", "되묻기·이 창 닫기"], ["?", "이 표 열기"]];
       var html = '<h2 id="keys-dialog-h">단축키</h2><dl class="keys">';
       rows.forEach(function (r) { html += "<div><dt><kbd>" + r[0] + "</kbd></dt><dd>" + r[1] + "</dd></div>"; });
       html += '</dl><p class="keys-foot"><a href="/help#h-keys">도움말에서 보기</a> <button type="button" class="small" data-close>닫기</button></p>';
@@ -971,14 +971,16 @@
     var warn = zone.querySelector(".dropzone-warn");
     var maxFiles = parseInt(zone.getAttribute("data-max-files"), 10) || 0;
     var maxMb = parseFloat(zone.getAttribute("data-max-mb")) || 0;
+    var unread = (zone.getAttribute("data-unread") || "").split(",").filter(Boolean); // 올려도 글을 읽지 못하는 파일 (한글): 올리기 전에 알린다. 막지는 않는다 (보관은 된다)
     var show = function () {
       var files = Array.prototype.slice.call(input.files || []);
       var total = 0;
-      var tooBig = [];
+      var tooBig = [], sealed = [];
       if (list) list.textContent = "";
       files.forEach(function (f, index) {
         total += f.size;
         if (maxMb && f.size > maxMb * 1024 * 1024) tooBig.push(f.name);
+        if (unread.some(function (ext) { return f.name.toLowerCase().slice(-ext.length) === ext; })) sealed.push(f.name);
         if (!list) return;
         var li = document.createElement("li");
         li.appendChild(document.createTextNode(f.name + " (" + sizeText(f.size) + ") "));
@@ -998,6 +1000,7 @@
       var messages = [];
       if (maxFiles && files.length > maxFiles) messages.push("한 번에 최대 " + maxFiles + "개까지 올릴 수 있어요. " + files.length + "개를 골랐으니 " + (files.length - maxFiles) + "개를 빼 주세요.");
       if (tooBig.length) messages.push("파일 하나는 최대 " + maxMb + "MB까지예요. 너무 큰 파일: " + tooBig.join(", "));
+      if (sealed.length) messages.push("한글 파일은 보관만 하고 글은 읽지 못해요. PDF로 저장해서 올려 주세요: " + sealed.join(", "));
       if (warn) {
         warn.hidden = messages.length === 0;
         warn.textContent = messages.join(" ");
@@ -1262,15 +1265,16 @@
     var only = el.getAttribute("data-count-only");
     return function (f) { return f.checked && (!only || f.getAttribute("data-" + only) === "1"); };
   }
-  function summaryCounts(form, root) {
+  function summaryCounts(form, root, one) { // one: 줄의 버튼으로 그 한 건만 보낼 때. 고른 것 대신 그 한 건을 센다
+    var picked = function (name) { return one ? [one] : summaryFields(form, name); };
     root.querySelectorAll("[data-count-checked]").forEach(function (b) {
-      b.textContent = summaryFields(form, b.getAttribute("data-count-checked")).filter(summaryOnly(b)).length;
+      b.textContent = picked(b.getAttribute("data-count-checked")).filter(summaryOnly(b)).length;
     });
     root.querySelectorAll("[data-count-filled]").forEach(function (b) {
       b.textContent = summaryFields(form, b.getAttribute("data-count-filled")).filter(function (f) { return (f.value || "").trim(); }).length;
     });
     root.querySelectorAll("[data-show-checked]").forEach(function (li) {
-      li.hidden = !summaryFields(form, li.getAttribute("data-show-checked")).some(summaryOnly(li));
+      li.hidden = !picked(li.getAttribute("data-show-checked")).some(summaryOnly(li));
     });
     root.querySelectorAll("[data-need-checked]").forEach(function (b) { // 셀 것이 0건이면 누를 수 없다
       b.disabled = !summaryFields(form, b.getAttribute("data-need-checked")).some(summaryOnly(b));
@@ -1296,7 +1300,9 @@
     dlg.className = "summary-dialog";
     var inner = box.cloneNode(true);
     inner.removeAttribute("data-summary-box");
-    summaryCounts(form, inner);
+    var kind = submitter && submitter.getAttribute("data-summary-one"), one = null; // 한 건만 보내는 버튼 (받은 메모의 짧은 메모): 값은 data-count-only 의 갈래
+    if (kind) { one = document.createElement("input"); one.type = "checkbox"; one.checked = true; one.setAttribute("data-" + kind, "1"); }
+    summaryCounts(form, inner, one);
     dlg.appendChild(inner);
     var bar = document.createElement("div");
     bar.className = "row summary-actions";
@@ -1806,6 +1812,30 @@
       b.disabled = false; b.removeAttribute("data-busy");
       if (b.hasAttribute("data-orig-label")) { b.textContent = b.getAttribute("data-orig-label"); b.removeAttribute("data-orig-label"); }
     });
+  });
+
+  // AI 초안의 고객 줄: 맨 위 "처음 보는 고객" 에서 고른 것과 이 줄에서 고른 것을 한 줄로 말한다. 고르기를 바꾸면 글도 바뀐다 (처음 글은 서버가 쓴다: _draft_parts.html)
+  document.querySelectorAll("[data-ask-line]").forEach(function (line) {
+    var form = line.closest("form"), row = line.closest("details");
+    if (!form || !row) return;
+    var asks = form.querySelectorAll('select[name^="cust_pick_"]');
+    var draw = function () {
+      var names = [], made = [];
+      var put = function (list, text) { if (text && list.indexOf(text) < 0) list.push(text); };
+      row.querySelectorAll('input[name="customer_ids"]:checked').forEach(function (c) { put(names, c.parentNode.querySelector(".pname").textContent.trim()); });
+      asks.forEach(function (sel) {
+        if (!sel.value) return;
+        if (sel.value === "new") { put(made, form.querySelector('[name="' + sel.name.replace("pick", "name") + '"]').value); return; }
+        var same = row.querySelector('input[name="customer_ids"][value="' + sel.value + '"]');
+        put(names, (same ? same.parentNode.querySelector(".pname") : sel.options[sel.selectedIndex]).textContent.trim());
+      });
+      if (made.length) names.push("새 고객 " + made.join(", ") + " · 저장하면 만들어요");
+      line.textContent = names.join(", ") || "안 골랐어요";
+      line.classList.toggle("muted", !names.length);
+    };
+    asks.forEach(function (sel) { sel.addEventListener("change", draw); });
+    row.addEventListener("change", draw);
+    draw();
   });
 
   // 만들기 화면의 고객 칸: 고르기와 "+ 고객 만들기"의 이름 중 하나만 남긴다 (스크립트가 없으면 서버가 묻는다: app/new_customer.py)

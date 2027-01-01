@@ -112,7 +112,7 @@ def memo_list(request: Request, box: str = "todo", q: str = "", page: str = "1",
                   undo=undo, customer_names=names, waiting=waiting, todo_count=counts["todo"], **_row_ctx())
 
 
-PRIVATE = "회의록은 팀이 함께 보고, 전사록 원문은 나만 봐요."
+PRIVATE = "긴 메모의 원문은 나만 봐요. 짧은 메모는 내용 그대로 팀이 봐요."
 
 
 def _do_now(box: str, waiting: int, first: int | None, todo: int, connected: bool, ai_off: bool) -> dict:
@@ -123,7 +123,7 @@ def _do_now(box: str, waiting: int, first: int | None, todo: int, connected: boo
     if waiting:
         return say(f"회의록 {waiting}건을 확인해요", "읽고 맞으면 팀이 함께 쓰기 시작해요. 전사록 원문은 나만 봐요.", act=("확인하기", ("" if box == "recorded" else "/memos?box=recorded") + f"#memo-{first}"))
     if todo:
-        return say("남길 메모를 골라요", "지금은 AI가 꺼져 있어 짧은 메모만 기록할 수 있어요." if ai_off else f"고르면 AI가 회의록으로 정리해요. {PRIVATE}")
+        return say("남길 메모를 골라요", "지금은 AI가 꺼져 있어 짧은 메모만 기록할 수 있어요." if ai_off else "고르면 AI가 회의록으로 정리해요.", PRIVATE)
     if not connected:
         return say("띵즈와 이어요", "이으면 띵즈의 업무 할 일이 여기에 저절로 모여요.", "연결 열쇠를 만들어 띵즈 설정의 솔박스에 넣으면 돼요.", act=("띵즈 연결하기", "/account#thingz"), second=("활동 기록 쓰기", "/activities/new"))
     return say("새로 온 메모가 없어요", "띵즈에서 메모를 보내면 여기에 와요.")
@@ -169,22 +169,24 @@ def _picked(form) -> list[str]:
 @router.post("/memos/record")
 async def record_memos(request: Request, user: User = Depends(require_user), db: Session = Depends(get_db), mirror: KnowledgeMirror = Depends(get_mirror)):
     """`기록`: 긴 메모(전사록)는 메모마다 AI 정리에 걸고, 짧은 메모는 바로 저장한다. `keep=<번호>` 는 그 메모의 `원문만 보관`(AI에 보내지 않음).
-    줄마다 `customer_<번호>`·`kind_<번호>`·`date_<번호>`. 같은 메모를 두 번 보내도 한 건이다 (`minutes.press`: 메모의 상태로 가린다)."""
+    줄마다 `customer_<번호>`·`kind_<번호>`·`date_<번호>`, 그 줄을 긴 메모로 보였는지 짧은 메모로 보였는지 `saw_<번호>`(안내와 저장이 어긋나지 않게: `minutes.press`). 같은 메모를 두 번 보내도 한 건이다 (`minutes.press`: 메모의 상태로 가린다)."""
     from app.records import sync_all
     from app.routers.activities import review_linked
 
     form = await request.form()
     ids = _picked(form)
-    values = {n: {k: str(form.get(f"{k}_{n}") or "") for k in ("customer", "kind", "date")} for i in ids if (n := parse_id(i)) is not None}
+    values = {n: {k: str(form.get(f"{k}_{n}") or "") for k in ("customer", "kind", "date", "saw")} for i in ids if (n := parse_id(i)) is not None}
     done = minutes.press(db, user, ids, values, ai_off=gate.ai_is_off(request), keep_only=bool(form.get("keep")))
     for a in done.saved:
         db.refresh(a)
         sync_all(mirror, a)
         if minutes.for_ai(a):
             review_linked(db, a, user, request)
+    if done.unseen and not (done.saved or done.queued or done.off):
+        return _back(form, "memo_now_short" if all(v["saw"] for v in values.values()) else "memo_see_short")
     if not (done.saved or done.queued or done.off):
         return _back(form, "memo_again" if done.again else "memo_batch_none")
-    return _back(form, f"memo_batch.{len(done.saved)}.{done.queued}.{done.unlinked}.{done.off}")
+    return _back(form, f"memo_batch.{len(done.saved)}.{done.queued}.{done.unlinked}.{done.off}" + (f".{done.unseen}" if done.unseen else ""))
 
 
 @router.post("/memos/skip")

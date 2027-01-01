@@ -42,7 +42,7 @@ NO_TASK = "할 일을 적어 주세요."
 LONG_TASK = f"할 일은 {MAX_TASK}자까지 쓸 수 있어요."
 BAD_OWNER = "담당은 우리 팀 사람 중에서 골라 주세요."
 BAD_DUE = "기한은 날짜로 골라 주세요."
-MADE_ALREADY = "이미 후속 조치로 만든 글이에요."
+MADE_ALREADY = "이미 할 일로 만든 글이에요."
 
 
 class ChatProblem(Exception):
@@ -65,7 +65,7 @@ class Line:
     called: bool = False  # 나를 부른 글
     task: dict | None = None  # 이 글로 만든 후속 조치 {"text", "url", "done"}
     record: dict | None = None  # 이 글로 남긴 활동 기록 {"title", "url"}
-    form: "TaskForm | None" = None  # 글 아래에 펼친 "후속 조치로 만들기" 폼
+    form: "TaskForm | None" = None  # 글 아래에 펼친 "할 일로 만들기" 폼
 
 
 @dataclass
@@ -231,7 +231,7 @@ def view(db: Session, user: User, code: str, obj, shown: int = SHOWN, text: str 
         line = Line(m.id, mine, "나" if mine else name, name[:1], f"{m.created_at:%H:%M}", m.body,
                     parts=split_mentions(m.body, called.get(m.id, []), user.id), called=any(i == user.id for i, _n in called.get(m.id, [])))
         if m.follow_up_id is not None:
-            line.task = _task_line(tasks[m.follow_up_id], today) if m.follow_up_id in tasks else {"text": "만든 후속 조치", "url": "", "done": False}
+            line.task = _task_line(tasks[m.follow_up_id], today) if m.follow_up_id in tasks else {"text": "만든 할 일", "url": "", "done": False}
         if m.activity_id is not None:  # 활동 기록의 팀이 우리 팀이 아니면 (다른 팀으로 옮긴 사람이 남긴 것) 제목을 보이지 않는다
             line.record = {"title": titles.get(m.activity_id) or "(제목 없음)", "url": ontology.detail_url("activity", m.activity_id)} if m.activity_id in titles else {"title": "남긴 활동 기록", "url": ""}
         if m.id == open_id and line.task is None:

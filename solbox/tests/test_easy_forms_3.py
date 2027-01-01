@@ -64,7 +64,7 @@ def test_writing_by_hand_asks_for_the_memo_and_folds_the_rest(world, db):
     me = world["me"]
     form = _form(me.get("/activities/new?manual=1").text)
     assert _shown(form) == ["raw_text"] and set(_known(form)) == {"kind", "date", "customer_ids"}
-    assert _folds(form)["more"] == (False, "나중에 채워도 돼요 제목 · 이어질 것 · 정리본 · 후속 조치 · 고객 니즈")
+    assert _folds(form)["more"] == (False, "나중에 채워도 돼요 제목 · 이어질 것 · 정리한 내용 · 할 일 · 고객 니즈")
     r = me.post("/activities", data={"raw_text": "", "title": "회의", "kind": "meeting", "date": "2027-01-02", "fu_task": ["견적"], "fu_owner": [""], "fu_due": [""], "fu_id": [""]})
     assert r.status_code == 400 and "어떤 이야기를 했는지 적어 주세요" in r.text
     again = _form(r.text)
@@ -141,7 +141,7 @@ def test_long_parts_of_a_record_open_one_by_one(world, db, settings):
     it, _, _ = ready_intake(db, settings, "hana")
     page = world["me"].get(f"/intake/{it.id}").text
     act = next(r for r in re.findall(r'<section class="plan-item".*?</section>', page, re.S) if 'id="item-act1"' in r)
-    assert re.findall(r'<details class="plan-part"( open)?>\s*<summary>([^<]+)</summary>', act) == [("", "정리한 글"), ("", "원문"), ("", "고객 니즈 0"), ("", "이어질 것 2")]
+    assert re.findall(r'<details class="plan-part"( open)?>\s*<summary>([^<]+)</summary>', act) == [("", "정리한 내용"), ("", "원문"), ("", "고객 니즈 0"), ("", "이어질 것 2")]
     assert world["me"].post(f"/intake/{it.id}/apply", data=form_from_page(world["me"], it), follow_redirects=False).status_code == 303
     a = db.query(Activity).one()
     assert a.title == "한빛병원 통화" and a.summary_md and a.raw_text and [c.name for c in a.customers] == ["한빛병원"]  # 접힌 채로도 모두 저장된다

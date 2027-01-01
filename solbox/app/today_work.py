@@ -161,6 +161,12 @@ def next_rows(todo: dict) -> dict:
     return {"title": "곧 할 일", "count": _count(todo["soon_n"]), "rows": todo["soon"][:NEXT_SHOWN]}
 
 
+def home_follow_ups(db: Session, user: User, today: date) -> set[int]:
+    """홈 첫 화면(맨 위 하나와 그 밑 줄)에 지금 보이는 내 후속 조치의 번호. "홈에 보여요" 라고 말해도 되는지 가릴 때 쓴다."""
+    todo = build(db, user, today)
+    return {r["fu"]["id"] for r in [*todo["today"][:1], *next_rows(todo)["rows"]] if r["type"] == "follow_up"}
+
+
 def _count(n: int) -> str | None:
     return f"{n}건" if n > NEXT_SHOWN else None  # 다 보이면 세지 않아도 안다
 

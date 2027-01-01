@@ -78,11 +78,11 @@
   <summary><span class="home-more-t">만들던 것 <span class="count">{{ "최근 " if my_proposals | length == cont_max }}{{ cont_n }}건</span></span></summary>
   <ul class="fu-list todo-list">
     {% if intake.ready_count %}{% set one = intake.ready[0] if intake.ready_count == 1 else none %}
-    <li class="fu todo"><span class="todo-due none">정리안</span><div class="fu-body"><a class="fu-task" href="{{ "/intake/" ~ one.id if one else "/intake" }}">{{ (one.note or (ont.label("intake") ~ " " ~ one.files_n ~ "개")) if one else (ont.label("intake") ~ " " ~ intake.ready_count ~ "건") }}</a>
+    <li class="fu todo"><span class="todo-due none">AI 초안</span><div class="fu-body"><a class="fu-task" href="{{ "/intake/" ~ one.id if one else "/intake" }}">{{ (one.note or (ont.label("intake") ~ " " ~ one.files_n ~ "개")) if one else (ont.label("intake") ~ " " ~ intake.ready_count ~ "건") }}</a>
       <small class="fu-src">확인하고 저장하면 만들어져요</small></div>
-      <span class="todo-act"><a class="button" href="{{ "/intake/" ~ one.id if one else "/intake" }}" aria-label="{{ ont.label("intake") }} 정리안 확인하기">확인하기</a></span></li>
+      <span class="todo-act"><a class="button" href="{{ "/intake/" ~ one.id if one else "/intake" }}" aria-label="{{ ont.label("intake") }} AI 초안 확인하기">확인하기</a></span></li>
     {% elif intake.analyzing_count %}
-    <li class="fu todo"><span class="todo-due none">정리안</span><div class="fu-body"><a class="fu-task" href="/intake">{{ ont.label("intake") }} {{ intake.analyzing_count }}건</a><small class="fu-src">AI가 정리하고 있어요</small></div></li>
+    <li class="fu todo"><span class="todo-due none">AI 초안</span><div class="fu-body"><a class="fu-task" href="/intake">{{ ont.label("intake") }} {{ intake.analyzing_count }}건</a><small class="fu-src">AI가 정리하고 있어요</small></div></li>
     {% endif %}
     {% for p in my_proposals %}
     <li class="fu todo"><span class="todo-due none">제안</span><div class="fu-body"><a class="fu-task" href="/proposals/{{ p.id }}">{{ title_of(p) }}</a>

@@ -41,7 +41,7 @@ def test_won_with_project_creates_and_links_project(user_client, db):
     db.refresh(o)
     p = db.get(Project, o.project_id)
     assert o.stage == "won" and p is not None and p.name == "가나 주차장 구축" and p.customer_id == o.customer_id
-    assert nloc(r) == f"/opportunities/{o.id}?notice=won_converted"
+    assert nloc(r) == f"/opportunities/{o.id}?prev=proposing&notice=won_converted"
 
 
 def test_won_without_check_or_old_form_keeps_old_flow(user_client, db):
@@ -147,7 +147,7 @@ def test_memo_record_creates_activities_and_links(user_client, db):
     b = _memo(db, kim, "b", "견적 다시 보내기")
     other = make_other_memo(db)
     r = user_client.post("/memos/record", data={"pick": [str(a.id), str(b.id), str(other.id), "x"], f"customer_{a.id}": "가나시청", f"kind_{a.id}": "meeting",
-                                                f"date_{a.id}": "2026-12-15", f"customer_{b.id}": "없는 고객", f"kind_{b.id}": "nope", f"date_{b.id}": "bad"},
+                                                f"date_{a.id}": "2026-12-15", f"customer_{b.id}": "없는 고객", f"saw_{a.id}": "short", f"saw_{b.id}": "short", f"kind_{b.id}": "nope", f"date_{b.id}": "bad"},
                          follow_redirects=False)
     assert nloc(r) == "/memos?notice=memo_batch.2.0.1.0"  # 바로 저장 2, AI 0, 등록되지 않은 고객 이름 1
     for m in (a, b, other):

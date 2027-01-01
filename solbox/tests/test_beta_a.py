@@ -594,7 +594,7 @@ def test_apply_double_click_ends_on_the_success_notice(app, user_client, db, set
     second = _apply(user_client, it, form)  # 연타로 진 쪽의 요청: 같은 폼 표
     assert nloc(first) == nloc(second) == f"/intake/{it.id}?notice=intake_applied"
     page = user_client.get(second.headers["location"]).text
-    assert "정리안을 저장했어요." in page and "이미 저장" not in page
+    assert "AI 초안을 저장했어요." in page and "이미 저장" not in page
 
 
 def test_apply_loser_without_token_right_after_saving_is_still_success(app, user_client, db, settings):

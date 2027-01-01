@@ -4,9 +4,9 @@
 {% block content %}
 {% set dept_tab = "themes" %}
 {% set aig = ai_gate() %}
-{% call page_header(ont.TYPES["dept_opportunity"].nav, sub="업셀링 테마·공백 발굴") %}{% endcall %}{# 목록은 아래 탭 (5차 F4) #}
+{% call page_header(ont.TYPES["dept_opportunity"].nav, sub="비슷한 건을 묶어 함께 제안할 것을 찾아요") %}{% endcall %}{# 목록은 아래 탭 (5차 F4) #}
 {% include "dept_opps/_tabs.html" %}
-<div class="card-head"><h2 class="card-title">AI가 묶은 업셀링 테마</h2>
+<div class="card-head"><h2 class="card-title">AI가 묶은 테마</h2>
   <form method="post" action="/dept-opportunities/themes" class="head-actions"><button type="submit" class="small{{ '' if run else ' primary' }}"{% if running %} disabled aria-disabled="true"{% else %}{{ ai_attrs(aig, "dept-themes-note") }}{% endif %}>{{ "테마 다시 찾기" if run else "테마 찾기" }}</button></form></div>
 {% call ai_note(aig, id="dept-themes-note") %}숫자와 목록은 AI 없이도 볼 수 있어요.{% endcall %}
 {% if runs | length > 1 %}

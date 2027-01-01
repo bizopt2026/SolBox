@@ -1,51 +1,53 @@
 {% extends "base.html" %}
-{% from "_macros.html" import list_head, list_tools, empty_list, pager, title_cell, none_dash, ai_attrs, ai_note %}
+{% from "_macros.html" import list_head, list_tools, empty_list, pager, line_cell, chip_tabs, none_dash, ai_attrs, ai_note %}
 {% block title %}{{ ont.TYPES["dept_opportunity"].nav }}{% endblock %}
 {% block content %}
 {% set dept_tab = "list" %}
 {% set import_btn = user.role == "admin" %}
-{{ list_head(ont.TYPES["dept_opportunity"].nav, pg, searching, "/dept-opportunities/import" if import_btn else none, "엑셀 가져오기", type="dept_opportunity") }}
+{{ list_head(ont.TYPES["dept_opportunity"].nav, pg, searching, "/dept-opportunities/import" if import_btn else none, "엑셀 가져오기", type="dept_opportunity", counted=true) }}
 {% include "dept_opps/_tabs.html" %}
 {% set chip_html %}
 {% for g in chip_groups %}<div class="chip-group"><span class="sort-label">{{ g.label }}</span><span class="chips">{% for c in g.chips %}<a class="chip{{ ' on' if c.on }}" href="{{ c.href }}"{% if c.on %} aria-current="true"{% endif %}>{{ c.label }}{% if c.on %} <span aria-hidden="true">✕</span><span class="sr-only">(조건 끄기)</span>{% endif %}</a>{% endfor %}</span></div>{% endfor %}
+<div class="chip-group"><span class="sort-label">보기</span><span class="chips" role="group" aria-label="보기">{% for label, href, on in view_links %}<a class="chip{{ ' on' if on }}" href="{{ href }}"{% if on %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}</span></div>
 {% endset %}
 {% if notes %}<div class="filter-chips">{% for n in notes %}<a class="chip chip-x" href="{{ n["clear"] }}">{{ n.label }} <span class="chip-close" aria-hidden="true">✕</span><span class="sr-only">(조건 끄기)</span></a>{% endfor %}</div>{% endif %}
-<p class="chips dept-view" role="group" aria-label="보기">{% for label, href, on in view_links %}<a class="chip{{ ' on' if on }}" href="{{ href }}"{% if on %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}</p>
-{% if pg is not defined or pg.total or (request.query_params.keys() | reject("in", ("notice", "nt", "undo_id", "prev")) | list) %}{{ list_tools(request, tabs, "상태", params.q, none, "이름, 발주처, 담당, 팀, 비고로 찾기", extra=chip_html, extra_on=extra_on) }}{% endif %}{# 아무것도 없는 목록에는 찾기·걸러 보기·정렬을 그리지 않는다 (6차 F14) #}
-{% set aig = ai_gate() %}
-<div class="dept-ai-batch row">
-  <form method="post" action="/dept-opportunities/ai-batch"><button type="submit" class="small"{% if not batch_count %} disabled aria-disabled="true"{% else %}{{ ai_attrs(aig, "dept-batch-note") }}{% endif %}>미검토 건 AI 추천{% if batch_count %} ({{ batch_count }}건){% else %} · 대상 없음{% endif %}</button></form>
-  <small class="muted">영업중·미검토·후보 없음·AI 초안 없음인 건을 최근 생긴 순으로 한 번에 {{ batch_max }}건까지 받아요. 결과는 각 건의 "AI 추천"에 초안으로 보여요.</small>
-</div>
-{% call ai_note(aig, id="dept-batch-note") %}후보는 각 건 상세에서 직접 붙일 수 있어요.{% endcall %}
-{% macro head(cat) %}<thead><tr><th>이름</th><th class="col-sec">발주처</th>{% if cat %}<th class="col-sec">사업분류</th>{% endif %}<th class="col-sec">팀</th><th class="col-sec">담당</th><th class="col-sec num amt">금액</th><th class="col-sec">예상수주월</th><th class="col-sec">업셀링</th></tr></thead>{% endmacro %}
+{% if pg is not defined or pg.total or (request.query_params.keys() | reject("in", ("notice", "nt", "undo_id", "prev")) | list) %}{{ list_tools(request, none, "상태", params.q, none, "이름, 발주처, 담당, 팀, 비고로 찾기", outside=chip_tabs(tabs, "상태"), extra=chip_html, extra_on=extra_on, plain=true, now="사업분류로 묶음" if grouped else none) }}{% endif %}{# 아무것도 없는 목록에는 찾기·걸러 보기·정렬을 그리지 않는다 (6차 F14) #}
+{% macro head() %}<thead><tr><th>이름</th><th class="col-sec">팀·담당</th><th class="col-sec num amt">금액</th><th class="col-sec">예상 수주월</th><th class="col-sec">함께 제안할 것</th></tr></thead>{% endmacro %}
 {% macro row(d, cat) %}
     {% set up = upsell[d.id] %}
+    {% set late = d.expected_date and d.expected_date < today and d.status_bucket == "open" %}
+    {% set when %}{% if d.expected_date %}{% if late %}<b class="warn-text">{{ kmonth(d.expected_date) }} 지남</b>{% else %}{{ kmonth(d.expected_date) }}{% endif %}{% else %}{{ none_dash() }}{% endif %}{% endset %}
+    {% set fresh %}{% if new_at and d.first_seen_at == new_at %}<b class="tell">새로 옴</b>{% elif not d.active %}<b class="warn-text">엑셀에서 빠짐</b>{% endif %}{% endset %}
+    {% set money_text %}{% if d.amount %}{{ money.format_amount(d.amount) }}{% else %}{{ none_dash() }}{% endif %}{% endset %}
+    {% set say %}{% if up.tone == "ok" %}{{ up.text }}{% elif up.tone == "brand" %}<b class="tell">{{ up.text }}</b>{% else %}<span class="muted">{{ up.text }}</span>{% endif %}{% endset %}
     <tr>
-      {% call title_cell("/dept-opportunities/" ~ d.id, d.name or d.code, sub=d.code ~ (" · 빠짐" if not d.active else ""), tags=(["신규"] if new_at and d.first_seen_at == new_at else none)) %}{% if d.client %}<span>{{ d.client }}</span>{% endif %}{% if d.amount %}<span class="num">{{ money.format_amount(d.amount) }}</span>{% endif %}<span class="badge tone-{{ up.tone }}">{{ up.text }}</span>{% endcall %}
-      <td class="col-sec">{{ d.client or none_dash() }}</td>
-      {% if cat %}<td class="col-sec">{{ d.category or none_dash() }}</td>{% endif %}
-      <td class="col-sec">{{ d.team or none_dash() }}</td>
-      <td class="col-sec">{{ d.owner or none_dash() }}</td>
-      <td class="col-sec num amt">{% if d.amount %}{{ money.format_amount(d.amount) }}{% else %}{{ none_dash() }}{% endif %}</td>
-      <td class="col-sec num{{ ' overdue' if d.expected_date and d.expected_date < today and d.status_bucket == 'open' }}">{% if d.expected_date %}{{ kmonth(d.expected_date) }}{% else %}{{ none_dash() }}{% endif %}</td>
-      <td class="col-sec"><span class="badge tone-{{ up.tone }}">{{ up.text }}</span></td>
+      {% call line_cell("/dept-opportunities/" ~ d.id, d.name or d.code, sub=[fresh, d.client or "발주처 없음", d.category if cat else ""] | select | join(" · "), side=money_text) %}<span>{{ [fresh, d.client or "발주처 없음"] | select | join(" · ") }}</span><span>{{ when }}</span>{% endcall %}
+      <td class="col-sec">{{ d.team or none_dash() }}{% if d.owner %}<small class="muted">{{ d.owner }}</small>{% endif %}</td>
+      <td class="col-sec num amt">{{ money_text }}</td>
+      <td class="col-sec num">{{ when }}</td>
+      <td class="col-sec">{{ say }}</td>
     </tr>
 {% endmacro %}
+{% set aig = ai_gate() %}
+{% if batch_count %}<div class="dept-ai-batch row">
+  <form method="post" action="/dept-opportunities/ai-batch"><button type="submit" class="ghost"{{ ai_attrs(aig, "dept-batch-note") }}>미검토 건 AI 추천 ({{ batch_count }}건)</button></form>
+  <small class="muted">최근 생긴 순으로 한 번에 {{ batch_max }}건까지 함께 제안할 솔루션을 찾아요. 결과는 각 건의 "AI 추천"에 초안으로 보여요.</small>
+</div>
+{% call ai_note(aig, id="dept-batch-note") %}솔루션은 각 건 상세에서 직접 붙일 수 있어요.{% endcall %}{% endif %}
 {% if pg.items and grouped %}
 {% for x in group_list %}{% set g = x.g %}
 <details class="dept-group"{% if loop.first %} open{% endif %}>
   <summary><strong>{{ g.category or "분류 없음" }}</strong> <span class="dept-group-meta">{% if g.dept %}{{ g.dept }} · {% endif %}{{ g.count }}건 · {{ money.format_amount(g.amount) }} · 후보 {{ g.candidates }} · 미검토 {{ g.unreviewed }}</span></summary>
-  <div class="tablewrap"><table class="list-table dept-table">
-    {{ head(false) }}
+  <div class="tablewrap"><table class="list-table line-table dept-table">
+    {{ head() }}
     <tbody>{% for d in g.rows %}{{ row(d, false) }}{% endfor %}</tbody>
   </table></div>
   {% if g.more %}<p class="dept-group-more">{{ g.more }}건 더 있어요.{% if x.href %} <a href="{{ x.href }}">이 분류만 보기</a>{% endif %}</p>{% endif %}
 </details>
 {% endfor %}
 {% elif pg.items %}
-<div class="tablewrap"><table class="list-table dept-table">
-  {{ head(true) }}
+<div class="tablewrap"><table class="list-table line-table dept-table">
+  {{ head() }}
   <tbody>
   {% for d in pg.items %}{{ row(d, true) }}{% endfor %}
   </tbody>

@@ -44,7 +44,7 @@ def test_activity_list_and_search_show_first_body_line(user_client, db):
     db.add(Activity(kind="meeting", date=date.today(), title="한빛 미팅", raw_text="원문", summary_md=AI_SUMMARY))
     db.commit()
     page = user_client.get("/activities").text
-    row = page.split('class="row-title">한빛 미팅</a>')[1].split("</td>")[0]
+    row = page.split('title="한빛 미팅">한빛 미팅</a>')[1].split("</td>")[0]
     assert "안전관제 도입 검토" in row and "참석자" not in row
     found = user_client.get("/search?q=한빛").text
     assert "안전관제 도입 검토" in found

@@ -1396,6 +1396,9 @@ details.formsec[open] > summary { margin-bottom: var(--s3); }
 .plan-item > p, .plan-item > ul { margin: 0; }
 .plan-item .plan-lines { margin: 0; padding: 0; list-style: none; color: var(--ink-3); }
 .plan-item .plan-lines li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plan-item .plan-lines.whole { color: var(--ink-2); }
+.plan-item .plan-lines.whole li { white-space: normal; overflow-wrap: anywhere; }
+.plan-item .plan-sub { margin: 0; color: var(--ink-3); font-size: var(--fs-note); }
 .plan-item .plan-dup { flex: 1 0 100%; margin: 0; padding: var(--s15) var(--s25); font-size: var(--fs-note); }
 .plan-item .plan-dup-drop { display: flex; flex-direction: column; gap: var(--s05); margin: 0 0 var(--s2); }
 .plan-item .plan-dup-drop label.check { align-items: flex-start; overflow-wrap: anywhere; }
@@ -2297,7 +2300,6 @@ button.danger-fill:hover { background: var(--bad-deep); border-color: var(--bad-
 .brief-gap { margin: 0 0 var(--s2); padding: var(--s15) var(--s25); border-radius: var(--r-sm); background: var(--warn-soft); color: var(--warn); font-size: var(--fs-note); }
 
 /* --- 사업부 영업기회 묶어 보기 --- */
-.dept-view { margin: 0 0 var(--s2); }
 .dept-group { margin-bottom: var(--s2); border: 1px solid var(--line-2); border-radius: var(--r-sm); background: var(--surface); }
 .dept-group > summary { padding: var(--s25) var(--s3); cursor: pointer; }
 .dept-group-meta { color: var(--ink-2); font-size: var(--fs-note); margin-left: var(--s2); }
@@ -2437,6 +2439,12 @@ details > summary > h2, details > summary > h3 { display: inline; margin: 0; }
 .flash .flash-undo { display: inline-flex; margin: 0 0 0 auto; }
 .flash .flash-undo + .flash-x { margin-left: var(--s3); }
 .flash .flash-undo button.linklike { font-weight: var(--fw-strong); color: inherit; text-decoration: underline; }
+.flash .flash-undo .confirm-q { white-space: normal; }  /* 되돌리기 전의 물음은 길면 꺾인다 */
+@media (max-width: 720px) {  /* 좁은 화면: 글은 한 줄을 다 쓰고 되돌리기와 닫기는 아랫줄 */
+  .flash:has(.flash-undo) { flex-wrap: wrap; row-gap: var(--s1); }
+  .flash:has(.flash-undo) .flash-text { flex-basis: calc(100% - 32px); }
+  .flash .flash-undo { max-width: 100%; }
+}
 /* 5차 F22: 고르는 상태를 보이게 */
 .fu-bulk-mode .when-open { display: none; }
 .fu-bulk-mode[open] .when-open { display: inline; }
@@ -3341,6 +3349,7 @@ a.fl-v:hover { color: var(--brand); }
 .line-table a.row-title, .line-table .next-text { display: block; min-width: 0; overflow: hidden; line-height: 1.3; white-space: nowrap; text-overflow: ellipsis; }
 .line-table .row-sub { max-width: none; color: var(--ink-3); }
 .line-table .row-sub a { text-decoration: none; }
+.line-table b.bad { color: var(--bad); font-weight: var(--fw-mid); }
 .line-table .tell { color: var(--ink); font-weight: var(--fw-mid); }
 .line-table .lt-side, .line-table .lt-low { display: none; }
 .line-table td.c-next { width: 24%; min-width: 170px; max-width: 0; }

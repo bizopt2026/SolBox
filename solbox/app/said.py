@@ -1,19 +1,22 @@
 """누른 뒤의 알림을 그 기록의 값으로 말하기 (2027-01-01, 모양 규칙 7-9 다): 무엇이 됐는지 → 다음 할 일 → 되돌리기.
-주소에는 지금처럼 알림 코드만 싣고(`notices.py`), 이름·날짜·금액은 상세 화면이 읽은 기록과 그 변경 이력에서 꺼낸다: 주소에 사용자가 쓴 글이 비치지 않는다.
+주소에는 지금처럼 알림 코드와 이번 저장의 이력 번호(`saved`)만 싣고(`notices.py`), 이름·날짜·금액은 상세 화면이 읽은 기록과 그 변경 이력에서 꺼낸다: 주소에 사용자가 쓴 글이 비치지 않는다.
 되돌리기도 새 주소를 쓰지 않는다: 같은 저장 주소에 `undo=<이력 줄 번호>` 만 보내고, 서버가 그 이력의 옛 값으로 돌린다 (그 뒤 누가 바꿨으면 돌리지 않는다)."""
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta
 
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app import money, notices, ontology
+from app import money, notices, ontology, opportunities as opps
+from app.history import UNDO_WINDOW_MINUTES
 from app.korean import josa
-from app.models import Opportunity, OpportunityFieldChange, User
+from app.models import Opportunity, OpportunityFieldChange, OpportunityStageChange, User
 from app.ui import first_line, short_date
 
 NEXT_FIELDS = ("next_step", "next_step_due")
-WIN_FIELDS = ("won_approved_on", "won_amount", "joint_win")
+WIN_FIELDS = ("won_approved_on", "won_amount", "joint_win", "joint_with")
+SAVED = "saved"  # 상세 주소의 질의: 이번 저장이 남긴 마지막 칸 이력 번호
 JUST_NOW = timedelta(seconds=90)  # 알림이 말하는 저장 (알림 주소는 30초만 산다). 더 옛 저장을 방금 한 일로 말하지 않는다
 TASK_SHOWN = 40  # 알림에 보이는 할 일의 글자 수
 _DATES = ("next_step_due", "won_approved_on")
@@ -35,20 +38,34 @@ def _value(field: str, raw: str):
 
 
 def last_save(opp: Opportunity, user: User, fields: tuple[str, ...]) -> list[OpportunityFieldChange]:
-    """이 칸들을 마지막으로 바꾼 저장의 이력 줄들. 내가 사람 손으로 바꾼 것이고 지금 값이 그대로일 때만 (아니면 빈 목록: 되돌릴 수 없다).
-    공동 수주 표시를 푼 저장은 되돌리지 않는다: 함께한 곳의 이름은 이력에 없어 온전히 돌아오지 않는다."""
+    """이 칸들을 마지막으로 바꾼 저장의 이력 줄들. 내가 사람 손으로 바꾼 것이고 지금 값이 그대로일 때만 (아니면 빈 목록: 되돌릴 수 없다)."""
     rows = [ch for ch in opp.field_changes if ch.field in fields]
     if not rows:
         return []
     last = max(rows, key=lambda ch: (ch.changed_at, ch.id))
     batch = [ch for ch in rows if ch.changed_at == last.changed_at]
     mine = last.changed_by_id == user.id and all(ch.source != "ai" and ch.new_value == _text(opp, ch.field) for ch in batch)
-    return batch if mine and not any(ch.field == "joint_win" and ch.old_value == "True" for ch in batch) else []
+    return batch if mine else []
 
 
-def _just_saved(opp: Opportunity, user: User, fields: tuple[str, ...]) -> list[OpportunityFieldChange]:
+def newest(db: Session, opp: Opportunity) -> int:
+    """지금까지의 마지막 칸 이력 번호 (저장하기 전에 적어 두고, 저장한 뒤 이보다 큰 것이 이번 저장의 이력이다)."""
+    return db.scalar(select(func.max(OpportunityFieldChange.id)).where(OpportunityFieldChange.opportunity_id == opp.id)) or 0
+
+
+def saved_url(db: Session, opp: Opportunity, user: User, before: int) -> str:
+    """저장한 뒤 돌아갈 상세 주소. 이번 저장이 이력을 남겼으면 그 번호를 `saved` 로 싣는다: 알림은 이 번호의 저장만 말하고 되돌린다.
+    바뀐 것이 없는 저장은 번호가 없다 (앞 저장을 이번 저장처럼 되돌리지 않게)."""
+    mine = db.scalar(select(func.max(OpportunityFieldChange.id)).where(
+        OpportunityFieldChange.opportunity_id == opp.id, OpportunityFieldChange.id > before, OpportunityFieldChange.changed_by_id == user.id,
+        OpportunityFieldChange.field.in_(NEXT_FIELDS + WIN_FIELDS)))
+    return f"/opportunities/{opp.id}" + (f"?{SAVED}={mine}" if mine else "")
+
+
+def _this_save(opp: Opportunity, user: User, fields: tuple[str, ...], key: str) -> list[OpportunityFieldChange]:
+    """주소의 번호(`key`)가 가리키는 저장의 이력 줄들. 번호를 그대로 믿지 않는다: 내가 방금 한 저장이고 아직 마지막일 때만."""
     batch = last_save(opp, user, fields)
-    return batch if batch and datetime.now() - batch[0].changed_at < JUST_NOW else []
+    return batch if batch and undo_key(batch) == key and datetime.now() - batch[0].changed_at < JUST_NOW else []
 
 
 def undo_key(batch: list[OpportunityFieldChange]) -> str:
@@ -60,11 +77,42 @@ def undo(opp: Opportunity, user: User, fields: tuple[str, ...], key: str) -> boo
     batch = last_save(opp, user, fields)
     if not batch or undo_key(batch) != key:
         return False
+    put_back(opp, batch)
+    return True
+
+
+def put_back(opp: Opportunity, batch: list[OpportunityFieldChange]) -> None:
     for ch in batch:
         setattr(opp, ch.field, _value(ch.field, ch.old_value))
-        if ch.field == "joint_win":  # 표시가 없으면 함께한 곳도 없다 (폼과 같은 규칙)
-            opp.joint_with = ""
-    return True
+    if not opp.joint_win:  # 표시가 없으면 함께한 곳도 없다 (폼과 같은 규칙)
+        opp.joint_with = ""
+
+
+def saved_with_win(db: Session, opp: Opportunity, user: User) -> list[OpportunityFieldChange]:
+    """방금 내가 수주로 바꾸면서 함께 적은 결재일·금액·공동 수주의 이력 줄들. 그 뒤 고쳤거나 시간이 지났으면 빈 목록.
+    수주를 되돌릴 때 이것도 전으로 돌린다: 남겨 두면 다음에 수주로 바꿀 때 지난번 금액이 확정 금액처럼 채워진다."""
+    last = db.scalar(select(OpportunityStageChange).where(OpportunityStageChange.opportunity_id == opp.id).order_by(OpportunityStageChange.id.desc()).limit(1))
+    if last is None or last.to_stage != ontology.OPPORTUNITY_STAGE_WON or last.changed_by_id != user.id or datetime.now() - last.changed_at > timedelta(minutes=UNDO_WINDOW_MINUTES):
+        return []
+    batch = last_save(opp, user, WIN_FIELDS)
+    return batch if batch and batch[0].changed_at == last.changed_at else []
+
+
+def ask_undo_win(db: Session, opp: Opportunity, user: User, back_to: str, made: bool) -> str:
+    """수주를 되돌리기 전의 물음 (모양 규칙 7-9 다의 9): 어디로 돌아가는지, 함께 적은 것과 함께 만든 프로젝트가 어떻게 되는지.
+    전 값이 없던 칸은 지워지고, 있던 칸은 그 값으로 돌아간다고 나눠 말한다."""
+    old = {ch.field: ch.old_value for ch in saved_with_win(db, opp, user)}
+    names = [(field, name) for field, name in (("won_approved_on", "결재일"), ("won_amount", "금액"), ("joint_win", "공동 수주 표시"), ("joint_with", "함께한 곳")) if field in old]
+    back = [name for field, name in names if _value(field, old[field])]
+    gone = [name for field, name in names if not _value(field, old[field]) and not (field == "joint_with" and old.get("joint_win") == "False")]  # 표시가 지워지면 함께한 곳도 함께 지워진다
+    parts = [f"{josa(ontology.OPPORTUNITY_STAGES[back_to], '으로/로')} 되돌릴까요?"]
+    if gone:
+        parts.append(f"방금 적은 {josa(', '.join(gone), '은/는')} " + ("지워지고" if back else "지워져요."))
+    if back:
+        parts.append(f"{josa(', '.join(back), '은/는')} 적기 전 값으로 돌아가요.")
+    if made:
+        parts.append("함께 만든 프로젝트는 남아요.")
+    return " ".join(parts)
 
 
 def _next(opp: Opportunity, ns) -> str:
@@ -101,15 +149,16 @@ def _win(opp: Opportunity) -> str:
 
 def for_opportunity(request, db: Session, user: User, opp: Opportunity, ns, win_tasks: list, today: date) -> dict:
     """상세 화면의 알림을 이 영업기회의 값으로 다시 쓴다: {"flash", "undo"}. 알림이 없거나 더 말할 것이 없으면 빈 dict (표의 글 그대로).
-    `undo` = {"action", "key"}: 되돌리기 폼이 보낼 주소와 값."""
+    `said_undo` = {"action", "key"}: 되돌리기 폼이 보낼 주소와 값. `stage_undo` = {"stage", "change"}: 단계 되돌리기가 갈 단계와 그 단계 변경의 이력 번호."""
     flash = notices.from_request(request) if request.method == "GET" else None
     if flash is None:
         return {}
     code = request.query_params.get(notices.PARAM, "")
     kind, _, value = code.partition(".")
     text, tone, undoing = "", flash["tone"], None
+    key = request.query_params.get(SAVED, "")
     if kind in ("opp_next_saved", "opp_next_done"):
-        batch = _just_saved(opp, user, NEXT_FIELDS)
+        batch = _this_save(opp, user, NEXT_FIELDS, key)
         old = {ch.field: ch.old_value for ch in batch}
         if kind == "opp_next_done" and old.get("next_step"):
             quoted = f"\"{first_line(old['next_step'], TASK_SHOWN)}\""
@@ -128,7 +177,7 @@ def for_opportunity(request, db: Session, user: User, opp: Opportunity, ns, win_
     elif kind in ("opportunity_stage", "opportunity_stage_open") and opp.stage in ontology.OPPORTUNITY_OPEN_STAGES:
         text = flash["text"] + _next(opp, ns)
     elif kind in ("opp_win_saved", "opp_win"):
-        batch = _just_saved(opp, user, WIN_FIELDS)
+        batch = _this_save(opp, user, WIN_FIELDS, key)
         changed = {ch.field for ch in batch}
         tail = notices.WIN_GUESS if value.endswith("-guess") else ""
         if "won_approved_on" in changed and opp.won_approved_on:
@@ -145,6 +194,12 @@ def for_opportunity(request, db: Session, user: User, opp: Opportunity, ns, win_
         who = db.get(User, last.changed_by_id) if last is not None and last.changed_by_id and last.changed_by_id != user.id else None
         text = f"{who.name or who.username} 님이 먼저 단계를 바꿨어요. 지금 내용을 보여 드려요." if who is not None else ""
     out: dict = {"flash": {**flash, "tone": tone, "text": text}} if text else {}
+    back_to = request.query_params.get("prev", "")
+    change = opps.undo_from(db, opp, back_to, user.id) if back_to in ontology.OPPORTUNITY_STAGES and back_to != opp.stage else None
+    if change is not None:
+        out["stage_undo"] = {"stage": back_to, "change": change}
+    if change is not None and opp.stage == ontology.OPPORTUNITY_STAGE_WON:
+        out["undo_ask"] = ask_undo_win(db, opp, user, back_to, made=code == "won_converted" or value.startswith("project"))
     if undoing and undoing[1]:
         out["said_undo"] = {"action": f"/opportunities/{opp.id}/{undoing[0]}", "key": undo_key(undoing[1])}
     return out

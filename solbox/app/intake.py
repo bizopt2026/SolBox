@@ -876,7 +876,7 @@ NOTHING_TO_SAVE = "저장할 항목이 없어요."
 APPLY_FAILED = "저장하지 못했어요. 아무것도 저장되지 않았으니 잠시 후 다시 저장해 주세요. 계속 안 되면 관리자에게 알려 주세요."
 APPLY_INTERRUPTED = "저장하는 도중 서버가 멈췄어요. 아무것도 저장되지 않았으니 다시 저장해 주세요."
 SAVE_SUPERSEDED = "다른 저장이나 다시 정리가 먼저 시작되어 이 저장은 취소했어요. 화면을 새로 고쳐 확인해 주세요."
-PLAN_CHANGED = "정리안이 그 사이 바뀌었어요."
+PLAN_CHANGED = "AI 초안이 그 사이 바뀌었어요."
 TARGET_GONE = "대상 솔루션이 지워져 자료를 더하지 못했어요."
 CONTACT_TARGET_GONE = {"partner": "대상 파트너가 지워져 연락처를 더하지 못했어요.",
                        "customer": "대상 고객이 지워져 연락처를 더하지 못했어요."}
@@ -885,7 +885,7 @@ CONTACT_TARGET_CHANGED = "대상이 바뀌었거나 지워져 연락처를 더�
 CONTACT_EXISTS = "이미 있는 연락처"
 CONTACT_PERSON_EXISTS = "이미 있는 담당자"
 CONTACT_NAME_TWIN = "같은 이름의 담당자가 있어 같은 사람인지 제안으로 물어요"
-NO_CONTACT_FIELD = "담당자·전화·이메일·주소 중 하나는 입력해 주세요."
+NO_CONTACT_FIELD = "담당자·전화·이메일·주소 중 하나는 적어 주세요."
 _FILE_KIND_HINTS = (("intro", ("소개", "intro", "brochure", "카탈로그", "catalog")), ("spec", ("스펙", "spec", "사양", "규격", "datasheet")))
 
 
@@ -1050,11 +1050,11 @@ def item_error(item: dict, v: dict) -> str | None:
     """저장할 수 없는 입력이면 화면에 보일 문구."""
     label = labels.INTAKE_ITEM_KINDS.get(item["kind"], item["kind"])
     if item["kind"] in ("new_partner", "new_customer", "new_solution") and not v["name"].strip():
-        return f"{label}: 이름을 입력해 주세요."
+        return f"{label}: 이름을 적어 주세요."
     if item["kind"] == "add_contact" and not any(v[f].strip() for f in USABLE_CONTACT_FIELDS):
         return f"{label}: {NO_CONTACT_FIELD}"
     if item["kind"] == "activity" and not v["raw_text"].strip() and not v["summary_md"].strip():
-        return f"{label}: 메모(원문)나 정리본을 입력해 주세요."
+        return f"{label}: 원문 메모나 정리한 내용을 적어 주세요."
     return None
 
 
@@ -1130,8 +1130,8 @@ def _brief(db: Session, item: dict, v: dict, names: dict[int, str], intake: Inta
         b["title"] = v["title"].strip() or "(제목 없음)"
         b["date"], b["kind_label"] = v["date"], labels.ACTIVITY_KINDS.get(v["kind"], v["kind"])
         b["lines"] = plain_lines(v["summary_md"])
-        b["fu_count"] = sum(1 for r in v["fu_rows"] if r["task"])
-        b["ds_count"] = sum(1 for r in v["ds_rows"] if r["content"])
+        b["tasks"] = [" · ".join(x for x in (r["task"].strip(), r["owner"].strip(), ui.iso_date_text(r["due"], date.today()) if r["due"] else "") if x) for r in v["fu_rows"] if r["task"].strip()]
+        b["needs"] = [" · ".join(x for x in (r["content"].strip(), r["customer"].strip()) if x) for r in v["ds_rows"] if r["content"].strip()]
         linked = []
         for t, (model, _) in records.LINK_TYPES.items():
             for number in v["selected"][t]:
@@ -1206,6 +1206,32 @@ def outcome_text(intake: Intake) -> str:
         return ""
     text = f"{o['proposed']}건 중 {o['saved']}건 저장"
     return text + (f" · {o['excluded']}건 제외" if o.get("excluded") else "")
+
+
+def saved_count(intake: Intake) -> tuple[int, int] | None:
+    """저장을 마친 묶음의 (저장한 건수, 제안한 건수). 셈을 적어 두지 않던 옛 묶음은 None."""
+    o = (intake.plan or {}).get("outcome")
+    return (o["saved"], o["proposed"]) if isinstance(o, dict) and isinstance(o.get("proposed"), int) and isinstance(o.get("saved"), int) else None
+
+
+def left_out(intake: Intake) -> str:
+    """저장하지 않은 것을 말하는 한 줄 (없으면 빈 글): "나머지 1건은 저장하지 않았어요. 기록이 되지 않은 파일이 1개 있어요." """
+    count, files = saved_count(intake), sum(1 for e in intake.result or [] if e.get("type") == "unsaved")
+    rest = count[1] - count[0] if count else 0
+    return " ".join(x for x in (f"나머지 {rest}건은 저장하지 않았어요." if rest > 0 else "", f"기록이 되지 않은 파일이 {files}개 있어요." if files else "") if x)
+
+
+HANGUL_EXTS = (".hwp", ".hwpx")  # 한글 파일: 보관만 하고 글은 읽지 못한다 (app/extract.py)
+HANGUL_ADVICE = "한글 파일은 글을 읽지 못해요. 한글에서 PDF로 저장해서 올려 주세요."
+
+
+def unreadable_advice(intake: Intake) -> str:
+    """실패한 묶음이 모두 읽을 수 없는 형식의 파일이면 어떻게 바꿔 올릴지 (다시 정리해도 같으므로). 아니면 빈 글."""
+    if not intake.files or any(f.read_status != "unsupported" for f in intake.files):
+        return ""
+    if any(extension(f.original_name) in HANGUL_EXTS for f in intake.files):
+        return HANGUL_ADVICE
+    return "이 형식의 파일은 글을 읽지 못해요. PDF로 저장해서 올려 주세요."
 
 
 def raw_source_number(item: dict) -> int | None:
