@@ -5,7 +5,7 @@ from datetime import timedelta
 
 import pytest
 
-from app.models import Opportunity, OpportunityStageChange, Project
+from app.models import Opportunity, OpportunityStageChange, Project, User
 from tests.test_next_step_screens import _opp, world  # noqa: F401  (world 는 고정 장치)
 
 
@@ -72,11 +72,16 @@ def test_what_was_changed_later_is_kept(world, db):
     assert str(_state(db, o)[1]) == "2027-01-05" and _state(db, o)[0] == "negotiating"
 
 
-def test_someone_elses_or_old_win_keeps_its_values(world, db):
+@pytest.mark.parametrize("who", ["old", "other"])
+def test_someone_elses_or_old_win_keeps_its_values(world, db, who):
+    """오래된 수주나 다른 사람이 바꾼 수주는 단계만 바뀌고, 적힌 결재일과 금액은 둔다."""
     me, o = world["me"], _opp(db, world, stage="negotiating")
     _, fields = _undo(me.get(_win(me, o, won_approved_on="2027-01-04", won_amount="3.2억")).text)
     row = db.query(OpportunityStageChange).filter_by(opportunity_id=o.id, to_stage="won").one()
-    row.changed_at -= timedelta(days=1)
+    if who == "old":
+        row.changed_at -= timedelta(days=1)
+    else:
+        row.changed_by_id = next(u.id for u in db.query(User) if u.id != row.changed_by_id)
     db.commit()
     me.post(f"/opportunities/{o.id}/stage", data=fields)
     assert str(_state(db, o)[1]) == "2027-01-04"
