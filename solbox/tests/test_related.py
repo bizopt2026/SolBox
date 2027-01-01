@@ -446,7 +446,7 @@ def test_other_detail_pages_render_shared_card(admin_client, world):
         f"/proposals/{world.pro_hanbit.id}": ["AI 공조 최적제어", "태양광 자가소비 진단"],
     }.items():
         html = admin_client.get(url).text
-        assert 'class="card related stack"' in html or "main-rel" in html, url  # 연결 그룹은 왼쪽 카드(main-rel) 또는 옆 칸 카드
+        assert 'class="card related stack"' in html or "main-rel" in html or (url.startswith("/activities") and 'class="card linked"' in html), url  # 연결 그룹은 왼쪽 카드(main-rel) 또는 옆 칸 카드
         for t in texts:
             assert t in html, (url, t)
     html = admin_client.get(f"/activities/{world.a_daesung.id}").text

@@ -199,6 +199,7 @@ flowchart LR
 
 | 날짜 | 바뀐 것 | PR |
 | --- | --- | --- |
+| 2027-01-01 | `_meeting_todo.html`(회의에서 정한 할 일 줄, 후속 조치 목록과 활동 상세가 같이 씀), `follow_ups.VIEWS`·`GROUPS`·`with_who`, 주소 `/follow-ups?view=`(옛 주소는 뜻 그대로), `memos._do_now`·`reports._do_now`. DB 변경 없음 | 기록 화면 넷 새 모양 PR |
 | 2027-01-01 | `goals.FIX`·`mark`, `pipeline_stats.readings`(그림의 첫 줄)·`current_pipeline` 의 `first`, `month_chart(width=)`. DB 변경 없음 | 목표·분석·보드 PR |
 | 2027-01-01 | 메뉴 묶음 `source` 를 `source`(기회 찾기)·`prep`(솔루션 준비)로 나눔, `activity_attach.bind_needs`, `goals.asked_year`·`proposal_counts`, `deck_gates.by_slide`, `/opportunities/{번호}?do=joint`. DB·주소·권한 변경 없음 | 화면 글과 동작 PR |
 | 2027-01-01 | 상세가 같이 쓰는 조각: `_look_rows.html`(`rows_of`), `_look_linked.html`, `_look_people.html`. 고객은 `customers/_met.html`·`_key_info.html`. `next_step.for_customers(…, today)`·`last_contacts`, `relations.without_strip_actions`. DB·주소 변경 없음 | 고객 상세 새 모양 PR |
@@ -274,3 +275,4 @@ flowchart LR
 | 2027-01-01 | `opportunities.stage_cells`·`urgent_key`, 정렬 `urgent`. DB 변경 없음 | 영업기회 목록 새 모양 PR |
 | 2027-01-01 | `proposals.check_progress`(확인할 곳을 세는 한 곳)·`next_open_slide`(다음 확인할 장). 구성안 화면도 `next_step.for_proposals` 의 띠를 쓴다. `outline_check_summary`·`check_summary_text` 는 없앰. 새 주소·DB 변경 없음 | 구성안과 PPT 4점 PR |
 | 2027-01-01 | `relations.without_strip_actions` 가 값이 더 붙은 같은 주소(니즈를 담은 만들기)도 뺌. DB 변경 없음 | 영업기회·고객 상세 덜기 PR |
+| 2027-01-01 | 제안 만들기 `POST /proposals` 의 `opportunity_id` 가 `new`("새로 시작하는 제안이에요")도 받음. 칸이 비어 오고 진행 중인 건이 둘 이상이면 되묻고, 칸이 없으면 전과 같음. 새 모듈·DB 변경 없음 | 처음 쓰는 사람 네 줄 PR |

@@ -69,7 +69,7 @@ def test_what_is_known_is_said_not_asked(world, db):
     assert r.status_code == 303 and (o.customer_id, o.owner_user_id) == (c.id, world["hana"].id)
     assert _known(_form(me.get(f"/projects/new?customer_id={c.id}").text)) == {"customer_id": c.name}
     assert _known(_form(me.get(f"/needs/new?customer_id={c.id}").text))["customer_id"] == c.name
-    assert _known(_form(me.get(f"/proposals/new?customer_id={c.id}&solution_id={world['solution'].id}").text)) == {"customer_id": c.name, "solution_id": world["solution"].name}
+    assert _known(_form(me.get(f"/proposals/new?customer_id={c.id}&solution_id={world['solution'].id}").text)) == {"customer_id": c.name, "solution_id": world["solution"].name, "opportunity_id": "주차장 그늘막"}  # 진행 중인 영업기회가 하나면 미리 골라 둔다
 
 
 def test_folded_values_are_sent_as_they_are(world, db):

@@ -1,0 +1,36 @@
+{# 회의에서 정한 할 일 한 줄 (새 모양 2027-01-01): 후속 조치 목록과 활동 상세가 같이 쓴다. 줄 모양(`.fu.todo`)과 버튼 이름은 홈의 "할 일" 화면(_todo.html)과 같다.
+   f = follow_ups.rows 의 한 항목에 follow_ups.with_who 가 who_kind("mine"·"none"·"other")·who_text·ask 를 더한 것.
+   - 내 할 일: "끝냈어요". 남의 할 일: 이름을 먼저 적고, 누르면 한 번 묻는다 (data-confirm). 담당이 없으면 "내 담당으로 받기" 하나.
+   source = 어느 기록에서 나왔는지(목록), primary = 이 줄의 버튼이 화면의 파란 버튼인가, pick = "여러 개 고르기" 의 체크 #}
+{% from "_todo.html" import take_form %}
+{% macro task_row(f, source=true, primary=false, pick=false, today=none) %}
+<li class="fu todo{{ " long-act" if f.who_kind == "none" and not f.done }}{{ " is-done" if f.done }}" id="fu-{{ f.id }}">
+  {% if pick %}<label class="fu-pick"><input type="checkbox" name="ids" value="{{ f.id }}" form="fu-bulk"><span class="sr-only">고르기: {{ f.task }}</span></label>{% endif %}
+  <span class="todo-due{{ ' late' if f.rel.tone == 'bad' }}{{ ' none' if not f.due }}"{% if f.due %} title="{{ f.due.isoformat() }}"{% endif %}>{{ f.when }}</span>
+  <div class="fu-body">
+    {% if source %}<a class="fu-task" href="/activities/{{ f.activity.id }}">{{ f.task }}</a>{% else %}<span class="fu-task">{{ f.task }}</span>{% endif %}
+    <small class="fu-src">{% if source %}{% if f.who_kind != "mine" %}<span class="fu-who">{{ f.who_text }}</span> · {% endif %}<span class="fu-from">{% if f.activity.date %}{{ ui.short_date(f.activity.date, today) }} {% endif %}{{ f.activity.title or "활동 기록" }}</span>에서{% for cid, name in f.customers if name not in (f.activity.title or "") %} · <a href="/customers/{{ cid }}">{{ name }}</a>{% endfor %}{% else %}<span class="fu-who">{{ f.who_text }}</span>{% endif %}</small>
+  </div>
+  {% if f.done %}<form method="post" action="/follow-ups/{{ f.id }}/toggle" class="todo-act"><input type="hidden" name="undo" value="1"><button type="submit" class="button ghost" aria-label="되돌리기: {{ f.task | truncate(60) }}" data-fu-toggle>되돌리기</button></form>
+  {% elif f.who_kind == "none" %}{{ take_form(f) }}
+  {% else %}<form method="post" action="/follow-ups/{{ f.id }}/toggle" class="todo-act"{% if f.ask %} data-confirm="{{ f.ask }}" data-ok="끝냈어요"{% endif %}><input type="hidden" name="done" value="1"><button type="submit" class="button{{ " primary" if primary }}" aria-label="끝냈어요: {{ f.task | truncate(60) }}" data-fu-toggle>끝냈어요</button></form>{% endif %}
+</li>
+{% endmacro %}
+
+{# 방금 끝낸 줄이 있던 자리: 무엇이 됐는지와 되돌리기. 다른 화면으로 가면 없어진다 #}
+{% macro just_done(f) %}
+<li class="fu todo just-done" id="fu-{{ f.id }}" role="status" tabindex="-1" data-just-done>
+  <span class="todo-due none">끝냈어요</span>
+  <div class="fu-body"><span class="fu-task">{{ f.task }}</span></div>
+  <form method="post" action="/follow-ups/{{ f.id }}/toggle" class="todo-act"><input type="hidden" name="undo" value="1"><button type="submit" class="button ghost" aria-label="되돌리기: {{ f.task | truncate(60) }}" data-fu-toggle>되돌리기</button></form>
+</li>
+{% endmacro %}
+
+{# 할 일을 끝낸 뒤의 알림 한 줄: 무엇이 됐는지 → 다음에 할 일 → 되돌리기. next = 화면의 큰 글 (없으면 빼고) #}
+{% macro done_notice(toggled, dismiss, next="") %}{% if toggled %}
+<div class="flash ok fu-notice" role="status">
+  {% if toggled.undone or not toggled.done %}<span class="flash-text">{{ "되돌렸어요. " if toggled.undone }}다시 남은 일이에요: <b>{{ toggled.task | truncate(40) }}</b></span>
+  {% else %}<span class="flash-text"><b>{{ toggled.task | truncate(40) }}</b> 끝냈어요.{% if next %} 다음 할 일: {{ next }}{% endif %}</span>
+  <form method="post" action="/follow-ups/{{ toggled.id }}/toggle" class="inline-form flash-undo"><input type="hidden" name="undo" value="1"><button type="submit" class="linklike">되돌리기</button></form>{% endif %}
+  <a class="flash-x" href="{{ dismiss }}" aria-label="알림 닫기">닫기</a>
+</div>{% endif %}{% endmacro %}
