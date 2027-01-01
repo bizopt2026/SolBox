@@ -170,8 +170,8 @@ def test_dept_opportunity_keeps_what_people_decided(db, world):
     assert ontology.DEPT_OPP_JOINED in page and "해당 없음" in page  # 사람이 고른 상태는 함께 보인다
 
 
-def test_started_elsewhere_still_shows_four_boxes_and_one_line(db, world):
-    """공고나 본부 건에서 와도 네 칸만 펴고, 채운 값은 접힌 줄에 한 줄로. 처음 보는 기관은 고르기 칸에 이름까지 보이고 이름 칸은 접힌다."""
+def test_started_elsewhere_still_shows_two_boxes_and_one_line(db, world):
+    """공고나 본부 건에서 와도 고객과 이름만 묻고, 채운 값은 접힌 줄에 한 줄로. 처음 보는 기관은 고르기 칸에 이름까지 보이고 이름 칸은 접힌다."""
     world["bid"].demand_agency = world["bid"].agency = "새솔군청"
     db.commit()
     line = {}
@@ -181,7 +181,7 @@ def test_started_elsewhere_still_shows_four_boxes_and_one_line(db, world):
         top = page.split('id="more"')[0].split("</header>")[-1]
         shown = re.sub(r"<details(?![^>]*\bopen)[^>]*>.*?</details>", "", top[top.index('<form method="post" action="/opportunities"'):], flags=re.S)
         boxes = [n for n in re.findall(r'<(?:input(?![^>]*type="hidden")|select|textarea)[^>]*\bname="(\w+)"', shown)]
-        assert not is_open and boxes == ["name", "customer_id", "next_step", "next_step_due"]
+        assert not is_open and boxes == (["customer_id", "name"] if kind == "bid_notice" else ["name"])  # 이미 등록된 고객이면 글로 보인다
         assert 'placeholder="예: 가나시 공영주차장 태양광"' in top
         line[kind] = _filled(page)
         if kind == "bid_notice":

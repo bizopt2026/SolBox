@@ -265,7 +265,7 @@ def test_proposal_as_a_source_keeps_its_own_customer(me, db):
 
 def test_new_proposal_screen(me, db):
     page = me.get("/proposals/new").text
-    assert "고객만 고르면 AI가 제안 방향 3가지를 만들어요." in page and page.count('class="primary"') == 1 and ">제안 만들기</button>" in page
+    assert "방향은 AI가 켜지면 받아요." in page and "고객만 고르면" not in page and page.count('class="primary"') == 1 and ">제안 만들기</button>" in page
     for words in ("누구에게 제안하나요?", "어떤 솔루션으로?", "비워 두면 AI가 골라요.", "여러 고객에게 같은 제안 만들기", "만든 뒤에는 바꿀 수 없어요."):
         assert page.count(words) == 1, words
     assert "이어 갈 영업기회" not in page  # 진행 중인 영업기회가 없으면 칸을 그리지 않는다
@@ -280,7 +280,7 @@ def test_new_proposal_screen(me, db):
 
 def _opportunity_box(page):
     """ "이어 갈 영업기회" 칸: (감췄는지, [고를 수 있는 건])."""
-    m = re.search(r'<div class="wide only-customer ask-step" data-hide-empty="f-opportunity_id"( hidden)?>(.*?)</select>', page, re.S)
+    m = re.search(r'<div class="wide only-customer" data-hide-empty="f-opportunity_id"( hidden)?>(.*?)</select>', page, re.S)
     return bool(m.group(1)), re.findall(r"<option value=\"\d+\"[^>]*>([^<]*)<", m.group(2))
 
 
@@ -306,7 +306,7 @@ def test_only_the_chosen_customers_opportunities_are_offered(me, db):
 def test_words_name_the_button_that_is_there(me, db):
     """이미 등록된 고객이라는 안내가 그 화면의 버튼 이름을 말한다."""
     name = db.query(Customer).one().name
-    for path, button in (("/proposals", "제안 만들기"), ("/opportunities", "저장")):
+    for path, button in (("/proposals", "제안 만들기"), ("/opportunities", "영업기회 만들기"), ("/projects", "프로젝트 만들기"), ("/needs", "고객 니즈 만들기")):
         r = me.post(path, data={**_open(me, path), "name": "새 건", "new_customer": name})
         text = html.unescape(r.text)
         assert r.status_code == 400 and f'맞으면 아래 "{button}"' in text and f">{button}</button>" in text and "저장해 주세요" not in text
@@ -315,8 +315,8 @@ def test_words_name_the_button_that_is_there(me, db):
 def test_empty_solbox_says_what_to_do(app, db):
     make_user(db, "lee")
     page = _login(app, "lee").get("/proposals/new").text
-    assert "아직 등록된 고객이 없어요." in page and "제안할 솔루션이 없어요. 먼저 등록해요." in page and 'href="/solutions/new"' in page
-    assert re.search(r'<details class="add-fold" open>\s*<summary>\+ 고객 만들기', page) and 'name="customer_id"' not in page
+    assert "아직 등록된 고객이 없어요." in page and page.index("제안할 솔루션이 없어요.") < page.index('name="new_customer"') and "제안할 솔루션이 없어요. 먼저 등록해요." in page and 'href="/solutions/new"' in page
+    assert re.search(r'<label for="f-new_customer">새 고객 이름을 적어 주세요', page) and 'name="customer_id"' not in page
     r = _login(app, "lee").post("/proposals", data={**_fields(page, "/proposals")})
     assert r.status_code == 400 and "고객을 선택해 주세요." in r.text
 

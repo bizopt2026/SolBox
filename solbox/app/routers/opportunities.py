@@ -27,7 +27,7 @@ from app.records import pick
 from app.redraw import redraws
 from app.routers._common import (
     list_filter, next_href,
-    get_deletable_or_404, get_or_404, newest_first, duplicate_warning, paginate, resync_objects, row_info, search_by_name, sort_rows,
+    get_deletable_or_404, get_or_404, newest_first, duplicate_warning, paginate, resync_objects, search_by_name, sort_rows,
 )
 from app.ai.gate import require_ai_on
 from app import lineage
@@ -37,13 +37,13 @@ router = APIRouter(prefix="/opportunities")
 
 
 @redraws
-def _form_page(request: Request, db: Session, form: dict, opp: Opportunity | None = None, error: str | None = None, conflict=None, duplicate=None, source: "sources.Source | None" = None, more: bool = False):
+def _form_page(request: Request, db: Session, form: dict, opp: Opportunity | None = None, error: str | None = None, conflict=None, duplicate=None, source: "sources.Source | None" = None, more: bool = False, from_needs=()):
     cid = opps.parse_id(form.get("customer_id"))
     customer = db.get(Customer, cid) if cid is not None else None
     needs = [SimpleNamespace(id=n.id, name=opps.need_label(n)) for n in opps.bundlable_needs(db, cid, opp)]
     return render(
         request, "opportunities/form.html", status_code=409 if conflict else 400 if error else 200,
-        form=form, opp=opp, error=error, conflict=conflict, duplicate=duplicate, source=source, more=more, customer=customer, customers=search_by_name(db, Customer),
+        form=form, opp=opp, error=error, conflict=conflict, duplicate=duplicate, source=source, more=more, from_needs=from_needs, customer=customer, customers=search_by_name(db, Customer),
         bms=search_by_name(db, BM), solutions=candidates.choices(db, form.get("solution_ids")), needs=needs, contact_options=opps.contact_choices(db, cid),
         unlinked_needs=opps.unlinked_same_name_needs(db, customer),
         owners=teams.grouped_users(db, keep=opp.owner if opp is not None else None),
@@ -187,14 +187,14 @@ def list_opportunities(
                            loaders=(selectinload(Opportunity.customer), selectinload(Opportunity.owner).selectinload(User.team)))
     found.sort(key=lambda o: (o.updated_at, o.id), reverse=True)  # 기본(최근 수정순)
     found, flt = list_filter(db, request, "opportunity", sort_rows(request, "opportunity", found, db=db))
-    if ui.current_sort(request) == ontology.LIST_SORTS["opportunity"][0][0]:
-        # 기본 순서는 진행 중(발굴·제안·협상)이 위, 그 안에서 최근 수정순 (닫힌 수주·실패·보류가 맨 위에 오지 않게. UX 2순위 2026-11-27)
-        found.sort(key=lambda o: o.stage not in ontology.OPPORTUNITY_OPEN_STAGES)
     found, type_tabs, type_now = bts.type_tabs(request, found, lambda o: o.business_type_codes)
     now = _today()
     contacts = opps.activity_touches(db, found)  # 목록·보드의 "마지막 접촉" = 활동 기록 일자만 (6차 F4, 8차 F2)
     touches = opps.last_touches(db, found, contacts)  # 멈춘 사유의 기준일 (활동이 없으면 만든 날)
     stale_all = {o.id: opps.stale_badges(o, now, touches[o.id]) for o in found}  # 멈춘 사유 (걸러 보기 칩 건수와 줄 배지)
+    if ui.current_sort(request) == ontology.LIST_SORTS["opportunity"][0][0]:
+        # 기본 순서는 진행 중이 위이고 급한 건부터 (2027-01-01), 같으면 최근 수정순 (닫힌 수주·실패·보류가 맨 위에 오지 않게. UX 2순위 2026-11-27)
+        found.sort(key=lambda o: opps.urgent_key(o, now, touches[o.id]))
     stale_on = stale == "1"
     if stale_on:
         found = [o for o in found if stale_all[o.id]]
@@ -226,14 +226,11 @@ def list_opportunities(
         found = [o for o in found if o.stage == stage]
     else:
         stage = ""
-    open_rows = [o for o in found if o.stage in ontology.OPPORTUNITY_OPEN_STAGES]
-    open_sum = {"n": len(open_rows), "amount": sum(o.amount or 0 for o in open_rows), "unpriced": sum(1 for o in open_rows if not o.amount)}  # 보이는 목록 중 진행 중 건의 합계 (표 위 한 줄)
     pg = paginate(found, page)
-    # 탭은 전체·진행 중·닫힌 단계만 (재비평 F16: 단계 탭 8개가 보드와 같은 정보를 다시 보였다). 진행 중의 세부 단계(발굴·제안 중·협상)는
-    # 그 단계를 보고 있을 때만 탭으로 보인다 (홈의 단계 막대·보드가 그 주소로 연다)
-    choices = [(ontology.OPPORTUNITY_FILTER_OPEN, "진행 중"),
-               *((c, n) for c, n in ontology.OPPORTUNITY_STAGES.items() if c not in ontology.OPPORTUNITY_OPEN_STAGES or c == stage)]
-    tabs = ui.seg_tabs(request, "stage", choices, counts, stage, total)
+    # 단계는 목록 위 "건수 고르기" 한 줄에서 고른다 (2027-01-01: 탭 줄과 합계 줄을 하나로). 진행 중·실패·보류는 "조건 고르기" 안
+    tabs = ui.seg_tabs(request, "stage", [(ontology.OPPORTUNITY_FILTER_OPEN, "진행 중"), *ontology.OPPORTUNITY_STAGES.items()], counts, stage, total)
+    cells = opps.stage_cells(tabs, board_rows)
+    other_tabs = [t for t in tabs if t.code and t.code not in ontology.OPPORTUNITY_FLOW and (t.count or t.active)]
     stale_n = sum(1 for o in found if stale_all.get(o.id))
     keep = [(k, v) for k, v in request.query_params.multi_items() if k not in ("stale", "page", "notice", "nt", "undo_id", "prev")]
     from urllib.parse import urlencode
@@ -249,9 +246,10 @@ def list_opportunities(
     board = view == "board"
     columns = opps.board_columns(board_rows, now, opps.week_moves(db, now)) if board else []
     nexts = next_step.for_opportunities(db, user, [o for col in columns for o in col["cards"]] if board else pg.items, now)  # 그리는 줄만 한 번에
-    # 줄의 배지는 "다음 할 일" 칸이 이미 말한 까닭(날짜 지남)을 빼고 보인다. 할 일이 비었으면 칸은 단계의 다음 일을 말하므로 배지로 알린다. 걸러 보기와 건수는 모든 까닭 그대로다
+    why = {o.id: {c: opps.stale_text(c, o, now, touches[o.id]) for c in opps.stale_reasons(o, now, touches[o.id])} for o in pg.items}  # 표: 까닭마다 그 칸에서 글자로 말한다
+    # 보드 카드의 배지는 "다음 할 일" 칸이 이미 말한 까닭(날짜 지남·없음)을 빼고 보인다. 걸러 보기와 건수는 모든 까닭 그대로다
     shown_stale = {o.id: [(ontology.OPPORTUNITY_STALE_TONES[c], opps.stale_text(c, o, now, touches[o.id])) for c in opps.stale_reasons(o, now, touches[o.id])
-                          if c != "overdue"] for o in (board_rows if board else pg.items)}
+                          if c != "overdue" and not (c == "no_next" and (n := nexts.get(o.id)) is not None and n.code == "no_next")] for o in (board_rows if board else [])}
     view_qs = urlencode([(k, v) for k, v in request.query_params.multi_items() if k in opps.BOARD_QS_KEYS])
     common = dict(view_qs=view_qs, board=board)
     common |= dict(nexts=nexts, next_href=next_href)
@@ -261,10 +259,10 @@ def list_opportunities(
                       stale=shown_stale, touches=contacts, today=now, money=money, ai_counts=ai_all, ai_on=ai_on, ai_href=ai_href, ai_n=ai_n,
                       columns=columns, closed=opps.recent_closes(board_rows, now, db),
                       hold_n=sum(1 for o in board_rows if o.stage == "hold"), undo_opp=_board_undo(db, request), **common)
-    return render(request, "opportunities/list.html", **common, pg=pg, q=q.strip(), stage=stage, flt=flt, tabs=tabs, type_tabs=type_tabs, type_now=type_now,
-                  info=row_info(db, "opportunity", pg.items), who_tabs=who_tabs, who=who, stale_on=stale_on, stale_n=stale_n, stale_href=stale_href.rstrip("?"),
-                  stale=shown_stale, touches=contacts, today=now, money=money, ai_counts=ai_all, ai_on=ai_on, ai_href=ai_href, ai_n=ai_n,
-                  align_on=align_on, align_n=align_n, align_href=align_href, off_ids=off_ids, open_sum=open_sum,
+    return render(request, "opportunities/list.html", **common, pg=pg, q=q.strip(), stage=stage, flt=flt, cells=cells, other_tabs=other_tabs, type_tabs=type_tabs, type_now=type_now,
+                  who_tabs=who_tabs, who=who, stale_on=stale_on, stale_n=stale_n, stale_href=stale_href.rstrip("?"),
+                  why=why, touches=contacts, today=now, money=money, ai_counts=ai_all, ai_on=ai_on, ai_href=ai_href, ai_n=ai_n,
+                  align_on=align_on, align_n=align_n, align_href=align_href, off_ids=off_ids,
                   moved_on=moved_on, moved_n=moved_n, moved_href=moved_href, moved_ids=moved_ids)
 
 
@@ -380,7 +378,7 @@ def new_form(
     # 니즈와 솔루션 맞춰 보기에서 만들기 (`matching.py`): 그 솔루션을 골라 둔다 (함께 수주된 조합이면 여럿). 리서치 자료·없는 번호는 무시한다
     if picked := [s.id for raw in dict.fromkeys(solution_id[:10]) if (s := candidates.get_solution(db, opps.parse_id(raw))) is not None]:
         form["solution_ids"] = picked
-    return _form_page(request, db, form)
+    return _form_page(request, db, form, from_needs=needs)
 
 
 @router.post("")
@@ -398,7 +396,7 @@ def create(
     source = sources.find(db, user, given)
     if source is not None and source.blocked:  # 두 화면에서 따로 눌렀거나 그 사이 이어졌다: 새로 만들지 않고 이어진 곳으로
         return once.done(notices.redirect(*source.blocked))
-    nc = new_customer.read(db, customer_id, typed.name, typed.seen)
+    nc = new_customer.read(db, customer_id, typed.name, typed.seen, button="영업기회 만들기")
     values, error = _parse(db, name, customer_id, bm_id, memo, new=nc.wanted)
     form = {**_submitted(values, need_ids, solution_ids, bt, contact_ids=contact_ids), **(pf.typed if pf.present else opps.progress_form(None, user.id)),
             "customer_id": nc.pick, "new_customer": nc}

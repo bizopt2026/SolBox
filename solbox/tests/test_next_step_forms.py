@@ -1,4 +1,4 @@
-"""직관성 개선 PR 3 (2027-01-01): 만들기 화면의 "더 적기", 수주로 바꾸며 품의 결재일 적기, 계약·프로젝트·고객 니즈의 띠. 이름은 모두 지어낸 것이다."""
+"""직관성 개선 PR 3 (2027-01-01): 만들기 화면의 접힌 줄("나중에 채워도 돼요"), 수주로 바꾸며 품의 결재일 적기, 계약·프로젝트·고객 니즈의 띠. 이름은 모두 지어낸 것이다."""
 import re
 from datetime import date
 
@@ -11,21 +11,21 @@ from tests.test_next_step_screens import _blue, _fields, _opp, _strip, world  # 
 
 
 def _more(html):
-    """ "더 적기" 접힘: (펴져 있는지, 그 안의 글)."""
+    """접힌 줄 "나중에 채워도 돼요": (펴져 있는지, 그 안의 글)."""
     m = re.search(r'<details class="formsec form-more" id="more"( open)?>(.*?)</details>\s*(?:<script|<div class="row savebar)', html, re.S)
-    assert m, "더 적기 접힘이 있어야 한다"
+    assert m, "접힌 줄이 있어야 한다"
     return bool(m.group(1)), m.group(2)
 
 
 # ---- 새 영업기회 ----
 
-def test_new_opportunity_is_one_page_with_four_boxes_first(world, db):
+def test_new_opportunity_asks_only_the_customer_and_the_name(world, db):
     page = world["me"].get("/opportunities/new").text
     is_open, inside = _more(page)
     top = page.split('id="more"')[0]
-    for name in ("name", "customer_id", "next_step", "next_step_due"):
+    for name in ("name", "customer_id", "owner_user_id"):  # 담당은 "김하나 (나)" 처럼 글로 보이고 칸은 그 줄 안에 있다
         assert f'name="{name}"' in top and f'name="{name}"' not in inside
-    for name in ("amount", "expected_close", "owner_user_id", "bm_id", "solution_ids", "memo"):
+    for name in ("next_step", "next_step_due", "amount", "expected_close", "bm_id", "solution_ids", "memo"):
         assert f'name="{name}"' in inside
     assert not is_open
     form = _fields(page, "/opportunities")
@@ -56,7 +56,7 @@ def test_loading_needs_keeps_what_was_typed_and_saves_nothing(world, db):
 
 def _filled(html):
     """접힌 줄이 말하는 채워 둔 값 (없으면 빈 글)."""
-    m = re.search(r'<span class="muted more-filled">채워 둔 값: (.*?)</span></summary>', html)
+    m = re.search(r'<span class="muted more-filled">채운 칸 \d+개: (.*?)</span></summary>', html)
     return m.group(1) if m else ""
 
 
