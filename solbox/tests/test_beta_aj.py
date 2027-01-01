@@ -1,7 +1,10 @@
 """베타 AJ (2026-11-26): 구성안의 장 하나만 AI로 다시 쓰기와 되돌리기."""
 
 import json
+import re
 from pathlib import Path
+
+import pytest
 
 from app.ai import proposal_tasks
 from app.ai.queue import process_next
@@ -50,11 +53,55 @@ def test_rewrite_one_slide_and_undo(app, user_client, db, settings, fake_claude)
     assert p.outline["slide_undo"] == {"index": 3, "slide": before[3]} and p.active_job_id is None
     page = user_client.get(f"/proposals/{p.id}/outline?open=3").text
     assert "AI가 이 장을 고쳤어요." in page and "slides/3/undo" in page and page.count(">고쳐 줘</button>") == 7  # 표지를 뺀 일곱 장
-    r = user_client.post(f"/proposals/{p.id}/outline/slides/3/undo", follow_redirects=False)
+    r = user_client.post(f"/proposals/{p.id}/outline/slides/3/undo", data={"at": _at(page, 3)}, follow_redirects=False)
     assert r.status_code == 303 and "notice=slide_restored" in r.headers["location"]
     db.refresh(p)
     assert p.outline["slides"] == before and "slide_undo" not in p.outline
-    assert user_client.post(f"/proposals/{p.id}/outline/slides/3/undo").status_code == 400  # 한 번만
+    assert user_client.post(f"/proposals/{p.id}/outline/slides/3/undo", data={"at": p.outline_updated_at.isoformat()}).status_code == 400  # 한 번만
+
+
+def _at(page, index):
+    """화면의 "되돌리기" 가 보내는 저장 시각."""
+    form = page.split(f'/outline/slides/{index}/undo" class="slide-undo">')[1].split("</form>")[0]
+    return re.search(r'name="at" value="([^"]+)"', form)[1]
+
+
+def _rewritten(app, client, db, settings, fake_claude):
+    """AI 가 네 번째 장을 다시 쓴 구성안과, 그때의 화면이 보내는 저장 시각."""
+    p = outlined_proposal(db, settings)
+    _start(client, p)
+    fake_claude.set(mode="ok", result=json.dumps(NEW, ensure_ascii=False))
+    _run(app, settings)
+    return p, _at(client.get(f"/proposals/{p.id}/outline?open=3").text, 3)
+
+
+@pytest.mark.parametrize("what", ["fix", "ai"])
+def test_undo_keeps_what_someone_saved_on_the_same_slide(app, user_client, db, settings, fake_claude, what):
+    p, seen = _rewritten(app, user_client, db, settings, fake_claude)
+    db.refresh(p)
+    slides = [dict(s) for s in p.outline["slides"]]
+    mine, slides[3] = slides[3], {**slides[3], "title": "다른 사람이 고친 제목"}
+    save_outline(db, p, slides, undo={"index": 3, "slide": mine, **({"act": "fix"} if what == "fix" else {})})
+    db.refresh(p)
+    kept = p.outline
+    for at in (seen, ""):
+        r = user_client.post(f"/proposals/{p.id}/outline/slides/3/undo", data={"at": at}, follow_redirects=False)
+        assert r.status_code == 303 and "notice=slide_undo_late" in r.headers["location"]
+        db.refresh(p)
+        assert p.outline == kept  # 고친 글도, 되돌릴 것도 그대로
+
+
+@pytest.mark.parametrize("data", [{}, {"at": ""}, {"at": "2020-01-01T00:00:00"}, {"at": "아무 글"}])
+def test_undo_needs_the_saved_time_of_the_screen(app, user_client, db, settings, fake_claude, data):
+    p, seen = _rewritten(app, user_client, db, settings, fake_claude)
+    url = f"/proposals/{p.id}/outline/slides/3/undo"
+    r = user_client.post(url, data=data, follow_redirects=False)
+    db.refresh(p)
+    assert r.status_code == 303 and "notice=slide_undo_late" in r.headers["location"]
+    assert p.outline["slides"][3]["title"] == NEW["title"] and p.outline["slide_undo"]["index"] == 3
+    assert "그사이 구성안이 바뀌어 되돌릴 수 없어요" in user_client.get(r.headers["location"]).text
+    r = user_client.post(url, data={"at": seen}, follow_redirects=False)  # 지금 화면에서는 그대로 된다
+    assert "notice=slide_restored" in r.headers["location"]
 
 
 def test_other_saves_drop_undo(app, user_client, db, settings, fake_claude):

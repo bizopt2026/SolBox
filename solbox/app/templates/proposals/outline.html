@@ -38,7 +38,7 @@
   {% if late and open_index == card.index %}<div class="error" role="alert"><p><b>그사이 이 장이 바뀌어 저장하지 않았어요.</b> 지금 글을 보고 다시 해 주세요.{% if late != "-" %} 적은 글: "{{ late }}"{% endif %}</p></div>{% endif %}
   {% if not busy and undo.get("index") == card.index and card.index > 0 and not undo.get("act") %}
   <form method="post" action="{{ slide_url }}/undo" class="slide-undo">
-    <span>AI가 이 장을 고쳤어요.</span> <button type="submit" class="linklike">되돌리기</button>
+    <input type="hidden" name="at" value="{{ proposal.outline_updated_at.isoformat() if proposal.outline_updated_at else '' }}"><span>AI가 이 장을 고쳤어요.</span> <button type="submit" class="linklike">되돌리기</button>
   </form>
   {% endif %}
   <div class="slide-cols">

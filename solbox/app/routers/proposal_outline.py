@@ -329,10 +329,10 @@ def undo_slide(
     proposal_id: int, index: int, at: str = Form(""),
     user: User = Depends(require_user), db: Session = Depends(get_db),
 ):
-    """마지막으로 바꾼 한 장(AI 다시 쓰기, 문장 하나 고치기·빼기·적기)을 되돌린다. `at` 은 화면이 본 저장 시각: 그사이 누가 저장했으면 되돌리지 않는다. 그 뒤에 구성안을 다른 방법으로 저장했으면 되돌릴 것이 없다 (`save_outline` 이 지운다)."""
+    """마지막으로 바꾼 한 장(AI 다시 쓰기, 문장 하나 고치기·빼기·적기)을 되돌린다. `at` 은 화면이 본 저장 시각: 지금 것과 같을 때만 되돌린다."""
     p, slides = _load_for_edit(db, proposal_id, index)
     undo = p.outline.get("slide_undo") or {}
-    if at and (p.outline_updated_at is None or at != p.outline_updated_at.isoformat()):
+    if p.outline_updated_at is None or at != p.outline_updated_at.isoformat():
         db.rollback()
         return _back(p, index, notice="slide_undo_late")
     if undo.get("index") != index or not isinstance(undo.get("slide"), dict):
