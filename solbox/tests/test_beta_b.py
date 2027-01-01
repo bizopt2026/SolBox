@@ -68,7 +68,7 @@ def test_deck_routes_serve_two_versions(user_client, db, settings):
     db.commit()
     user_client.post(f"/proposals/{p.id}/deck")
     page = user_client.get(f"/proposals/{p.id}").text
-    assert "고객용 PPT 내려받기" in page and "내부 검토용 PPT" in page and "확인할 곳이 1곳" in page
+    assert "고객용 PPT 내려받기" in page and "내부 검토용 PPT" in page and "보내기 전에 1곳을 확인해요<" in page
     c = user_client.get(f"/proposals/{p.id}/deck")
     i = user_client.get(f"/proposals/{p.id}/deck?version=internal")
     assert "_%EA%B3%A0%EA%B0%9D%EC%9A%A9.pptx" in c.headers["content-disposition"]
@@ -1007,10 +1007,11 @@ def test_mobile_css_keeps_one_upload_button_and_room_for_the_save_bar(user_clien
     from pathlib import Path
 
     css = (Path(__file__).parent.parent / "app/static/app.css").read_text(encoding="utf-8")
-    # 휴대폰은 사이드 줄의 올리기가 "메뉴" 펼침 안으로 들어가므로 제목 줄의 올리기를 감추지 않는다 (UX 2순위 2026-11-27)
+    # 휴대폰의 올리기는 "메뉴" 펼침 맨 위, 넓은 화면은 위쪽 줄. 올린 파일 목록의 주 버튼은 감추지 않는다
     assert ".page-header .actions a.to-intake { display: none; }" not in css
     assert ".plan-form { padding-bottom: 0; }" in css and "scroll-margin-bottom" in css
-    assert 'class="button" href="/intake/new">+ 파일 올리기</a>' in user_client.get("/solutions?view=table").text  # 솔루션 목록의 올리기는 보조 버튼 (2026-11-27, 이름은 7차 F10)
+    page = user_client.get("/solutions?view=table").text
+    assert '<a class="button top-up" href="/intake/new">파일 올리기</a>' in page and '<a class="button" href="/intake/new">파일 올리기</a>' in page.split('class="m-menu-panel"')[1]  # 위쪽 줄과 휴대폰 메뉴 (모양 규칙 7-0, 2027-01-01)
 
 
 def test_research_source_chips_have_one_kind_word_and_their_own_anchor(user_client, db, settings):
@@ -1067,8 +1068,9 @@ def test_home_and_follow_up_counts_are_labelled_by_their_window(user_client, db)
                            ("먼 일", "", (date.today() + timedelta(days=60)).isoformat(), False))
     db.add(a)
     db.commit()
-    home = user_client.get("/?opp=all").text.split('id="h-fu"')[1].split("</section>")[0]
-    assert "전체<b>0</b>" in home and "곧 할 일 1건" in home and "(14일 이내)" in home and 'href="/follow-ups?status=soon"' in home  # 홈은 14일 안만 (1건)
+    home = user_client.get("/?opp=all").text.split('aria-labelledby="h-fu"')[1].split("</section>")[0]
+    soon = user_client.get("/?opp=all").text.split('id="h-soon"')[1]
+    assert "전체<b>0</b>" in home and "1건, 14일 이내" in soon.split("</h2>")[0] and 'href="/follow-ups?status=soon"' in soon  # 홈은 14일 안만 (1건)
     assert '내 할 일<b>0</b>' in home  # 도움말이 안내하는 탭은 0건이어도 보인다 (6차 F8)
     page = user_client.get("/follow-ups").text
     assert re.search(r"남은 일<b>3</b>", page) and re.search(r"14일 이내<b>1</b>", page)  # 목록도 같은 기준의 탭 (4차 개선)

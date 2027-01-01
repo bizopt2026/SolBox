@@ -1,5 +1,5 @@
 """홈 비평 2026-12-04 (impeccable critique, 25/40) 반영: F1~F27."""
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 from sqlalchemy import select
 
@@ -49,6 +49,9 @@ def _stale_card(page):
     return page.split('id="h-fu"', 1)[1].split("</section>", 1)[0]
 
 
+ALL = "/?rows=all"  # 내 할 일 모두 보기: 맨 위로 올라간 첫 줄까지 한 목록에 있다 (모양 규칙 4장 나, 2027-01-01)
+
+
 def _row(page, o):
     card = _stale_card(page)
     assert card.count(f'data-opp="{o.id}"') == 1  # 영업기회 하나는 한 줄
@@ -59,7 +62,7 @@ def test_stale_row_shows_one_badge_and_a_fix_link(user_client, db):
     me = _me(db)
     _, o = _opp(db, stage="proposing", owner_user_id=me.id, next_step="견적", next_step_due=date.today() - timedelta(days=3),
                 expected_close=date.today() - timedelta(days=1))
-    page = user_client.get("/").text
+    page = user_client.get(ALL).text
     row = _row(page, o)
     assert row.count('class="todo-due') == 1 and 'class="todo-due late"' in row and "3일 지남" in row  # 가장 심한 사유 하나만 배지
     small = row.split('class="fu-src"', 1)[1].split("</small>", 1)[0]
@@ -70,16 +73,16 @@ def test_stale_row_shows_one_badge_and_a_fix_link(user_client, db):
 def test_warn_only_reason_is_text_not_badge(user_client, db):
     me = _me(db)
     _, o = _opp(db, stage="discovery", owner_user_id=me.id, next_step="")
-    row = _row(user_client.get("/").text, o)
-    assert "badge" not in row and "late" not in row and '<b>' not in row.replace('<b class="todo-kind">', "")
-    assert '<span class="todo-due">날짜 없음</span>' in row and "고객에게 보일 제안을 만들어요." in row and "다음 할 일 없음" not in row  # 같은 말을 두 번 하지 않는다
+    row = _row(user_client.get(ALL).text, o)
+    assert "badge" not in row and "late" not in row and "<b" not in row
+    assert '<span class="todo-due none">날짜 없음</span>' in row and "고객에게 보일 제안을 만들어요." in row and "다음 할 일 없음" not in row  # 같은 말을 두 번 하지 않는다
     assert f'href="/proposals/new?customer_id={o.customer_id}&amp;opportunity_id={o.id}" aria-label="제안 만들기: 관제 도입">제안 만들기</a>' in row  # 상세의 띠와 같은 글과 버튼
 
 
 def test_stale_chip_hidden_when_card_is_shown(user_client, db):
     _, o = _opp(db, stage="discovery", owner_user_id=_me(db).id, next_step="")
     page = user_client.get("/").text
-    assert _row(page, o) and 'data-work="stale"' not in page and page.count('data-work="fu"') == 0  # 카드에 있는 것은 칩으로 되풀이하지 않는다
+    assert o.name in page.split('id="do-now"', 1)[1].split("</section>", 1)[0] and 'data-work="stale"' not in page and page.count('data-work="fu"') == 0  # 카드에 있는 것은 칩으로 되풀이하지 않는다
 
 
 def test_work_chip_text_uses_tone_color():
@@ -104,7 +107,7 @@ def test_take_band_says_what_it_does_and_shows_the_rows(user_client, db):
     """받기 띠는 "내 할 일" 탭에만 있고, 무엇을 받는지 펴서 볼 수 있다. 남의 이름이 적힌 것은 넣지 않는다."""
     _blank_fu(db, "", "kim", "lee")
     assert "건 받기</button>" not in user_client.get("/?opp=all").text  # 전체 보기의 줄은 읽기 쉽게 둔다
-    page = user_client.get("/?fu=mine").text
+    page = user_client.get(ALL).text
     assert "내 담당으로 2건 받기</button>" in page and "담당이 정해지지 않은 후속 조치 2건" in page
     band = page.split('class="fu-bulk"', 1)[1].split("</form>", 1)[0]
     assert "일 0" in band and "일 1" in band and "일 2" not in band
@@ -120,8 +123,7 @@ def test_take_notice_has_count_and_undo(user_client, db):
     assert "후속 조치 2건을 내 담당으로 받았어요." in page
     undo = page.split("data-flash-undo", 1)[1].split("</form>", 1)[0]
     assert 'value="unmine"' in undo and "되돌리기" in undo
-    assert page.index("data-flash-undo") < page.index('class="page-head')  # 알림 자리는 제목 위 한 곳 (F9)
-    assert "담당 나" in page  # F18
+    assert page.index("data-flash-undo") < page.index('id="do-now"')  # 알림 자리는 제목 위 한 곳 (F9)
     db.expire_all()
     assert a.follow_ups[1].owner == "kim 과장" and a.follow_ups[1].owner_user_id is not None  # 내 이름 글은 그대로, 계정만 잇는다
     r = user_client.post("/follow-ups/bulk", data={"ids": ids, "blank": [ids[0]], "action": "unmine"}, follow_redirects=False)
@@ -146,14 +148,14 @@ def test_toggle_notice_sits_above_title(user_client, db):
     a = _blank_fu(db, "")
     fid = a.follow_ups[0].id
     page = user_client.get(f"/?fu_toggled={fid}").text
-    assert page.index("fu-notice") < page.index('class="page-head')
+    assert page.index("fu-notice") < page.index('id="do-now"')
 
 
 def test_upload_card_uses_ontology_name(user_client, db):
     from app import ontology
     assert ontology.label("intake") == "올린 파일"
     tpl = (__import__("pathlib").Path(__file__).resolve().parents[1] / "app" / "templates" / "home.html").read_text(encoding="utf-8")
-    assert '<b class="todo-kind">{{ ont.label("intake") }}</b>' in tpl and '<a href="/intake">{{ ont.label("intake") }} 모두 보기</a>' in tpl and "올리기 목록" not in tpl
+    assert '{{ ont.label("intake") }} 정리안 확인하기' in tpl and "올리기 목록" not in tpl
 
 
 # ---- F4·F5·F6·F11·F19·F20·F22: 완료 뒤 자리·키보드·기한 지남 ----
@@ -183,7 +185,7 @@ def test_task_text_links_to_activity_and_check_names_the_task(user_client, db):
     a = _blank_fu(db, "")
     page = user_client.get("/?opp=all").text
     assert f'<a class="fu-task" href="/activities/{a.id}">일 0</a>' in page
-    assert 'aria-label="완료로 표시: 일 0"' in page
+    assert 'aria-label="끝냈어요: 일 0"' in page
     assert 'key === "x"' in _js() and "[data-fu-toggle]" in _js()
 
 
@@ -196,10 +198,8 @@ def test_overdue_link_counts_the_visible_list(user_client, db):
     db.commit()
     a.follow_ups[0].owner_user_id = _me(db).id
     db.commit()
-    head = lambda url: user_client.get(url).text.split('id="h-fu"', 1)[1].split("</header>", 1)[0]
-    assert "기한 지남 2건" in head("/?opp=all")
-    mine = head("/?fu=mine")
-    assert "기한 지남 1건" in mine and "owner=me" in mine and "badge" not in mine
+    head = lambda url: user_client.get(url).text.split('class="page-header', 1)[1].split("</header>", 1)[0]
+    assert "기한이 지난 일 2건" in head("/?opp=all") and "기한이 지난 일 1건" in head(ALL)
 
 
 def test_flash_actions_do_not_wrap():
@@ -208,15 +208,15 @@ def test_flash_actions_do_not_wrap():
 
 # ---- F13·F15·F21: 폭별 ----
 
-def test_tablet_top_bar_has_upload_and_phone_header_button_is_secondary(user_client, db):
-    db.add(Customer(name="첫 고객")); db.commit()  # 막 설치한 서버의 시작 카드가 아닌 홈
+def test_top_bar_has_upload_and_the_empty_home_has_the_write_key(user_client, db):
+    db.add(Customer(name="첫 고객"))  # 막 설치한 서버의 시작 카드가 아닌 홈
+    _me(db).guide_closed_at = datetime.now()  # 처음 안내도 닫은 사람
+    db.commit()
     page = user_client.get("/").text
-    assert '<a class="top-up" href="/intake/new">+ 파일 올리기</a>' in page
-    assert 'aria-keyshortcuts="w"' in page.split('class="page-header', 1)[1].split("</header>", 1)[0]
+    assert '<a class="button top-up" href="/intake/new">파일 올리기</a>' in page
+    assert 'aria-keyshortcuts="w"' in page.split('id="do-now"', 1)[1].split("</section>", 1)[0]
     css = _css()
     assert '.page-header .actions a.button.primary[href="/activities/new"] { background: var(--surface);' in css
-    wide = css.split("@media (min-width: 1100px) and (max-width: 1319px) {", 1)[1].split("\n}", 1)[0]
-    assert ".aistat-text { position: absolute;" in wide
 
 
 # ---- F10·F14·F24: 배치 ----
@@ -238,13 +238,13 @@ def test_upload_bundle_sits_right_after_today(user_client, db, settings):
     ready_intake(db, settings)
     page = user_client.get("/").text
     cont = page.split('id="h-cont"', 1)[1].split("</section>", 1)[0]
-    assert "확인 대기 1건" in cont and page.index('id="h-fu"') < page.index('id="h-cont"') < page.index('class="home-more"')  # 접힌 구역 밖, 오늘 할 일 바로 다음
+    assert ">확인하기</a>" in cont and page.index('id="do-now"') < page.index('id="h-cont"') < page.index('class="home-more"')  # 접힌 구역 밖, 할 일 바로 다음
 
 
 # ---- F25·F26·F27: 작은 것 ----
 
 def test_small_text_and_tap_targets():
     css = _css()
-    assert ".search kbd { font: inherit; font-size: var(--fs-small);" in css
+    assert ".search kbd" not in css  # "/" 표시는 거뒀다: 안내는 title (2027-01-01)
     assert ".flow-hold a, .open-opps a { display: inline-flex; align-items: center; min-height: 24px;" in css
-    assert ".todo-act .small { min-height: var(--ctl-sm);" in css and ".next-link { display: inline-flex; align-items: center; min-height: 28px;" in css
+    assert ".todo-act .button { min-height: var(--ctl);" in css and ".next-link { display: inline-flex; align-items: center; min-height: 28px;" in css

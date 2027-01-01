@@ -149,6 +149,8 @@ def test_notice_ignores_a_bad_or_unknown_number(user_client):
 
 def test_notice_param_is_not_carried_into_tab_links(user_client, db):
     fu = _follow_up(db)
+    fu.done = True
+    db.commit()
     html = user_client.get(f"/follow-ups?fu_toggled={fu.id}").text
     assert "fu_toggled=" not in html.split("되돌리기", 1)[1]
 
@@ -466,12 +468,11 @@ def test_delete_actions_are_marked_so_the_phone_layout_can_separate_them(user_cl
     assert re.search(r'<span class="actions-danger"><a class="button ghost danger" href="/customers/\d+/delete"', html)
 
 
-def test_phone_top_row_is_one_line_with_a_dot_only_status():
+def test_phone_top_row_is_one_line():
     css = _css()
     narrow = css.split("@media (max-width: 1099px)")[1]
-    assert re.search(r"\.top \{ position: static; padding: 8px 24px; flex-wrap: nowrap;", expand(narrow))
+    assert ".top { position: relative; height: auto; padding-top: 8px; padding-bottom: 8px; }" in expand(narrow)  # AI 상태는 메뉴 안으로 (2027-01-01)
     phone = css.split("@media (max-width: 600px)")[1]
-    assert ".aistat-text { position: absolute" in phone and "min-height: 36px" in phone.split(".aistat {")[1].split("}")[0]
     assert "min-height: 32px" in phone.split(".card-head > a, .head-actions a")[1].split("}")[0]
 
 

@@ -30,10 +30,11 @@ def _condition(customer: Customer):
     )
 
 
-def history(db: Session, customer: Customer, limit: int | None = LIMIT) -> tuple[list[Row], int]:
-    """(보일 줄, 전체 건수). `limit` 이 None 이면 모두 (고객관리 › 접촉 이력 전체 화면)."""
+def history(db: Session, customer: Customer, limit: int | None = LIMIT, outside: Opportunity | None = None) -> tuple[list[Row], int]:
+    """(보일 줄, 전체 건수). `limit` 이 None 이면 모두 (고객관리 › 접촉 이력 전체 화면). `outside` 를 주면 그 영업기회에 이미 붙은 기록은 뺀다."""
+    apart = [~Activity.opportunities.any(Opportunity.id == outside.id)] if outside is not None else []
     ids = [r[0] for r in db.execute(
-        select(Activity.id).where(*_condition(customer))
+        select(Activity.id).where(*_condition(customer), *apart)
         .order_by(Activity.date.is_(None), Activity.date.desc(), Activity.id.desc())).all()]
     shown = ids if limit is None else ids[:limit]
     if not shown:

@@ -53,7 +53,7 @@ def dashboard(request: Request, db: Session = Depends(get_db), user: User = Depe
     job = db.get(AIJob, imp.briefing_job_id) if imp is not None and imp.briefing_job_id else None
     running = job is not None and job.status in ontology.JOB_ACTIVE
     return render(
-        request, "dept_opps/dashboard.html", dash=dept_opp_stats.dashboard(db, _today(), joined(db, user, "dept_opportunity")), imp_id=imp_id, money=money,
+        request, "dept_opps/dashboard.html", dash=dept_opp_stats.dashboard(db, _today(), joined(db, user, "dept_opportunity"), user), imp_id=imp_id, money=money,
         imp=imp, brief=dept_opps.briefing_view(db, imp) if imp is not None else None, brief_job=job, brief_running=running,
         position=queue_position(db, job) if running else 0, next=f"/dept-opportunities?imp={imp.id}" if imp is not None else "",
         can_watch=running and (user.role == "admin" or job.requester_id == user.id),
@@ -243,7 +243,7 @@ def list_page(request: Request, db: Session = Depends(get_db), user: User = Depe
     params = dept_opps.ListParams.from_query(request.query_params)
     today = _today()
     mine = joined(db, user, "dept_opportunity")
-    stmt = dept_opps.list_query(db, params, today, joined=mine)
+    stmt = dept_opps.list_query(db, params, today, joined=mine, user=user)
     grouped = request.query_params.get("view") == "group"
     load = selectinload(DeptOpportunity.candidates).selectinload(dept_opps.DeptOppSolution.solution)
     if grouped:  # 묶어 보기: 쪽 나누기 없이 한 번에 읽어 파이썬에서 묶는다
@@ -267,7 +267,7 @@ def list_page(request: Request, db: Session = Depends(get_db), user: User = Depe
     usable = dept_opps.usable_solution_ids(db)
     pg = Page(items=rows if not grouped else shown, page=number, pages=pages, total=total, per_page=PER_PAGE)
     # 상태 탭의 건수: 다른 걸러 보기는 그대로, 상태 구분만 푼 목록 기준
-    base = dept_opps.list_query(db, replace(params, bucket="all"), today, ordered=False, joined=mine).subquery()
+    base = dept_opps.list_query(db, replace(params, bucket="all"), today, ordered=False, joined=mine, user=user).subquery()
     counts = dict(db.execute(select(base.c.status_bucket, func.count()).group_by(base.c.status_bucket)).all())
     counts["all"] = sum(counts.values())
     tabs = ui.seg_tabs(request, "bucket", [*ontology.DEPT_OPP_BUCKETS.items(), ("all", "전체")], counts, params.bucket, counts["all"], with_all=False)

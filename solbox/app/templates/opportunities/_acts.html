@@ -1,11 +1,11 @@
 {# 활동 기록과 고객 니즈 (새 모양 2027-01-01): 날짜 · 제목 · 작은 글 한 줄. 상자 없이 줄로 놓는다. acts·needs = relations.MainCard (볼 수 있는 것만) #}
 {% from "_look_rows.html" import rows_of %}
-{% call(i) rows_of(acts, "rel-R6-activity") %}
+{% call(i) rows_of(acts, "rel-R6-activity", "아직 없어요. 만나거나 통화한 이야기를 적으면 여기에 모여요.") %}
   <time>{{ ui.near_date(i.obj.date, today) if i.obj.date else "날짜 없음" }}</time>
   <div><a href="{{ i.url }}">{{ i.label }}</a>{% if i.badge %} <span class="badge {{ i.badge[0] }}">{{ i.badge[1] }}</span>{% endif %}
   {% set gist = ui.first_line(i.obj.summary_md, 60) if not i.badge else "" %}<small>{{ [ont.ACTIVITY_KINDS.get(i.obj.kind, ""), gist] | select | join(" · ") }}</small></div>
 {% endcall %}
-{% call(i) rows_of(needs, "rel-R26-customer_need") %}
+{% call(i) rows_of(needs, "rel-R26-customer_need", "아직 없어요. 고객이 필요하다고 한 것을 골라 묶어요.") %}
   <span class="lr-key">{{ i.obj.field.name if i.obj.field else "분야 없음" }}</span>
   <div><a href="{{ i.url }}">{{ i.label }}</a>{% if i.note %}<small>{{ i.note }}</small>{% endif %}</div>
 {% endcall %}

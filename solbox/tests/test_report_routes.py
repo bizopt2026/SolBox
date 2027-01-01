@@ -93,6 +93,11 @@ def test_new_same_period_redirects_to_existing(user_client, db):
     assert "이미 있는" in user_client.get("/reports/new?unit=week&day=2026-11-28").text  # 미리보기도 알려 준다
 
 
+def test_the_form_says_no_team_for_a_person_without_one(user_client):
+    """팀이 없는 사람의 만들기 화면은 "팀: 팀 없음". 틀의 "내 팀" 이름이 덮어쓰면 빈칸이 된다 (2027-01-01)."""
+    assert re.search(r'id="period-preview">팀: 팀 없음 · ', user_client.get("/reports/new?unit=week&day=2026-11-28").text)
+
+
 def test_detail_steps_render(user_client, db):
     c = Customer(name="한빛시청")
     db.add(c)

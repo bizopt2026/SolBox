@@ -123,7 +123,7 @@ OPP_CONTACT_SHOWN = 3  # 영업기회 상세의 "고객 최근 접촉" 줄 수
 STRIP_FORMS = {"next": "다음 할 일 고치기", "done": "끝냈어요", "due": "날짜 바꾸기", "win": "결재일 적기", "amount": "금액 고치기"}  # 띠 안에서 펴는 폼 (`opportunities/_step_forms.html`)
 
 
-STRIP_SAYS = {"win": "수주 확정 내용을 적어요. 결재한 해의 실적에 들어가요.", "amount": "품의에 적힌 확정 금액을 적어요."}  # 수주 확정 칸을 편 폼의 문장
+STRIP_SAYS = {"win": next_steps.Say("수주 확정 내용을 적어요.", "결재한 해의 실적에 들어가요."), "amount": "품의에 적힌 확정 금액을 적어요."}  # 수주 확정 칸을 편 폼의 문장
 
 
 def _asked_form(request: Request, opp: Opportunity) -> str:
@@ -163,7 +163,7 @@ def _detail_page(request: Request, db: Session, user: User, opp: Opportunity, er
         ai_rows=oai.suggestion_rows(db, opp, insight, now),
         step_dates={s: ui.near_date(d, now) for s, d in opps.stage_dates(opp).items()},
         step_skipped=opps.skipped_stages(opp),  # 단계 이력에 없는 지난 단계만 "건너뜀" (8차 비평 F1; 확인 0개는 "확인 0/n" 으로만)
-        contact=contact_history.history(db, opp.customer, limit=OPP_CONTACT_SHOWN) if opp.customer else ([], 0),  # 그 고객의 최근 접촉 (6차 F4)
+        contact=contact_history.history(db, opp.customer, limit=OPP_CONTACT_SHOWN, outside=opp) if opp.customer else ([], 0),  # 그 고객의 최근 접촉 (6차 F4)
         last_touch=touch,
         origin=lineage.origins(db, user, [opp])[opp.id] if opp.stage == lineage.WON else None, amount_note=lineage.amount_notes(db, user, [opp]).get(opp.id), origin_shown=lineage.SHOWN, origin_day=lineage.activity_day, proposal_title=display_title,
     )

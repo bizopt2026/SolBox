@@ -1,6 +1,6 @@
 """왼쪽 숫자 = 내가 확인할 것, 위쪽 숫자 = 지금 AI 가 하는 것 (2026-12-23 사용자 "동일 내용으로 알림이 옴 … 정리해줘").
 
-끝난 올린 파일 정리는 위쪽 "AI 진행" 에 되풀이하지 않고 받은 함에만 보인다. 실패한 정리와 다른 작업의 결과로 가는 길은 위쪽에 남는다."""
+끝난 올린 파일 정리는 위쪽 "AI 작업" 에 되풀이하지 않고 받은 함에만 보인다. 실패한 정리와 다른 작업의 결과로 가는 길은 위쪽에 남는다."""
 import re
 from datetime import datetime
 
@@ -59,7 +59,7 @@ def test_finished_file_cleanup_is_only_in_the_inbox(user_client, db):
 def test_running_file_cleanup_is_on_top_and_not_in_the_inbox_badge(user_client, db):
     it = _intake(db, _kim(db), "analyzing", "running")
     tray = _tray(user_client)
-    assert "AI 진행" in tray and "진행 중 1개" in tray and f'href="/intake/{it.id}?from=tray"' in tray
+    assert "AI 작업" in tray and "진행 중 1개" in tray and f'href="/intake/{it.id}?from=tray"' in tray
     assert _badge(user_client) == 0
 
 
@@ -89,7 +89,7 @@ def test_other_finished_jobs_keep_their_way_to_the_result(user_client, db):
         _intake(db, kim, "ready", "done")
     tray = _tray(user_client)
     assert "올린 파일 정리" not in tray and 'href="/solutions/3?from=tray"' in tray and 'href="/research?from=tray"' in tray
-    assert tray.index("진행 중</li>") < tray.index("/research") < tray.index("최근 끝난 작업") < tray.index("/solutions/3")
+    assert tray.index("진행 중</li>") < tray.index("/research") < tray.index("최근 끝난 것") < tray.index("/solutions/3")
 
 
 def _tray_limit():
@@ -106,15 +106,12 @@ def test_running_jobs_are_counted_before_newer_finished_ones(user_client, db):
     assert "진행 중 1개" in _tray(user_client)
 
 
-def test_ai_status_does_not_repeat_my_own_running_count(app, user_client, db):
+def test_ai_status_says_busy_in_the_menu_and_the_number_stays_on_top(app, user_client, db):
     app.state.settings.ai_worker_enabled = True
     kim = _kim(db)
     _job(db, "research_question", "running", kim)
     db.commit()
-    assert _aistat(user_client) == "aistat busy quiet", "도는 작업이 모두 내 것이면 점만"
-    db.add(AIJob(kind="solution_draft", status="pending", input={}))  # 남의 작업이 줄을 서면 글을 보인다
-    db.commit()
-    assert _aistat(user_client) == "aistat busy"
+    assert _aistat(user_client) == "aistat busy" and "진행 중 1개" in _tray(user_client)  # 자리가 떨어져 있어 점만 남길 까닭이 없다 (모양 규칙 7-1)
 
 
 def test_menu_name_is_different_from_the_top_tray():

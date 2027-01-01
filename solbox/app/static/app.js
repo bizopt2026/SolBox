@@ -62,12 +62,15 @@
   openHash();
   window.addEventListener("hashchange", openHash);
 
-  // 휴대폰 "메뉴" 펼침: 바깥을 누르거나 Esc 를 누르면 닫는다 (스크립트 없으면 단추를 다시 눌러 닫는다)
-  document.querySelectorAll("details.m-menu").forEach(function (box) {
-    document.addEventListener("click", function (e) { if (box.open && !box.contains(e.target)) box.open = false; });
-    document.addEventListener("keydown", function (e) {
-      if (e.key === "Escape" && box.open) { box.open = false; box.querySelector("summary").focus(); }
-    });
+  // 휴대폰 "메뉴", 왼쪽 아래 이름, 위쪽 "AI 작업" 펼침: 바깥을 누르거나 Esc 를 누르면 닫는다 (스크립트 없으면 단추를 다시 눌러 닫는다)
+  // "AI 작업"은 15초마다 새로 그려지므로 누를 때 찾는다. 펼친 메뉴 뒤의 가림막은 펼침 자신이라 함께 닫는다
+  var FOLDS = "details.m-menu[open], details.who-menu[open], details.jobtray[open]";
+  document.addEventListener("click", function (e) {
+    document.querySelectorAll(FOLDS).forEach(function (box) { if (e.target === box || !box.contains(e.target)) box.open = false; });
+  });
+  document.addEventListener("keydown", function (e) {
+    var box = e.key === "Escape" && document.querySelector(FOLDS);
+    if (box) { box.open = false; box.querySelector("summary").focus(); }
   });
 
   // 사이드 메뉴: 현재 항목이 보이게 메뉴 안에서만 옮긴다 (좁은 화면은 가로 줄, 넓은 화면은 키가 모자라 세로로 밀릴 때). 가로 줄 끝에 닿으면 끝 표시를 감춘다
@@ -185,15 +188,15 @@
     });
   })();
 
-  // 휴대폰 아래 "+"도 지금 보는 기록을 이어받는다 (6차 F28): 화면의 "활동 기록 쓰기"(data-write-here) 주소로
+  // 휴대폰 아래 "+"와 위쪽 줄의 "+ 활동 기록"도 지금 보는 기록을 이어받는다 (6차 F28): 화면의 "활동 기록 쓰기"(data-write-here) 주소로
   (function () {
     var plus = document.querySelector(".tabbar .tab-add");
     if (!plus) return;
     var here = document.querySelector("a[data-write-here]");
     var m = location.pathname.match(/^\/(customers|partners|projects|solutions|opportunities|dept-opportunities)\/(\d+)$/);
     var param = { "customers": "customer_id", "partners": "partner_id", "projects": "project_id", "solutions": "solution_id", "opportunities": "opportunity_id", "dept-opportunities": "dept_opportunity_id" };
-    if (here) plus.setAttribute("href", here.getAttribute("href"));
-    else if (m) plus.setAttribute("href", "/activities/new?" + param[m[1]] + "=" + m[2]);
+    var to = here ? here.getAttribute("href") : m ? "/activities/new?" + param[m[1]] + "=" + m[2] : "";
+    if (to) document.querySelectorAll(".tabbar .tab-add, .top .top-write").forEach(function (a) { a.setAttribute("href", to); });
   })();
 
   // 목록 표: 이 쪽의 모든 줄이 "–"(none_dash)뿐인 열은 숨긴다 (UX 2026-12-02 재비평 F9: 쓰지 않는 열이 표 폭의 30%를 차지했다).
@@ -757,6 +760,9 @@
           if (deck && curDeck) curDeck.innerHTML = deck.innerHTML;
           var todo = doc.getElementById("to-check"), curTodo = document.getElementById("to-check");
           if (todo && curTodo) curTodo.innerHTML = todo.innerHTML;
+          var said = doc.querySelector("main > .flash"), main = document.querySelector("main"), old = main && main.querySelector(":scope > .flash"); // 확인할 곳이 그사이 바뀌었을 때의 안내
+          if (old && said) old.remove();
+          if (said && main) { main.insertBefore(said, main.firstChild); said.scrollIntoView({ block: "nearest" }); }
           initSlideForms(fresh);
           if (!fresh.dataset.remaining && wasOpen) {
             fresh.open = false;

@@ -1,4 +1,4 @@
-"""홈 화면: 막 설치한 서버는 처음 안내 카드 하나뿐이다. 자료가 있으면 처음 안내(닫기 전까지) → 사업 성과 한 줄 → 오늘 할 일(`app/today_work.py`) → 이어서 하기 → 접힌 "그 밖의 현황"(영업기회 단계·제안·최근 활동·리서치·솔루션 흐름).
+"""홈 화면: 막 설치한 서버는 파일 올리기 하나와 순서뿐이다. 자료가 있으면 지금 할 일 하나(`do_now`) → 처음 안내(닫기 전까지) → 왼쪽 그다음 할 일(`app/today_work.py`)·만들던 것, 오른쪽 올해 수주·진행 중 → 접힌 "그 밖의 현황"(영업기회 단계·제안·최근 활동·리서치·솔루션 흐름).
 질의 수는 기록 수와 무관하다."""
 from __future__ import annotations
 
@@ -196,6 +196,48 @@ def guide_steps(db: Session, user: User) -> list[dict]:
     return [{"name": name, "text": text, "href": href, "done": done[i], "now": i == now} for i, (name, text, href) in enumerate(GUIDE_STEPS)]
 
 
+def do_now(todo: dict, date_line: str, fresh: bool, sent=None, sent_ready: bool = False, step: dict | None = None) -> dict:
+    """홈 맨 위 "지금 할 일" 하나: {"when", "late", "text", "href", "more", "note", "primary", "second"} (`_donow.html`). 화면의 파란 버튼은 여기 하나다.
+    첫날(자료 없음) → 오늘 할 일의 첫 줄 → 처음 안내가 열려 있으면 그 다음 단계(`step`) → 다 했으면 활동 기록 쓰기. 영업기회의 글과 버튼, 때와 할 일을 나누는 법(`NextStep.when`·`parts`)은 상세의 띠와 같다."""
+    write = {"label": "활동 기록 쓰기", "href": "/activities/new", "key": "w"}
+    if fresh and sent is not None:
+        words = ("올린 파일의 정리안을 확인해 주세요", "저장하면 솔루션과 고객이 등록돼요", "정리안 확인하기") if sent_ready else ("AI가 올린 파일을 정리하고 있어요", "끝나면 정리안을 확인하고 저장해요", "정리하는 모습 보기")
+        return {"when": "처음 오셨네요", "late": False, "text": words[0], "href": "", "note": words[1], "primary": {"label": words[2], "href": f"/intake/{sent.id}"}, "second": None}
+    if fresh:
+        return {"when": "처음 오셨네요", "late": False, "text": "가진 파일부터 올려 주세요", "href": "", "note": "제안서나 소개 자료를 올리면 AI가 솔루션과 고객을 찾아 적어 드려요",
+                "primary": {"label": "파일 올리기", "href": "/intake/new"}, "second": {"label": "직접 적기", "href": "/activities/new", "aria": "파일 없이 직접 적기"}}
+    if not todo["today"]:
+        soon = todo["soon"][0] if todo["soon"] else None
+        what = (soon["fu"]["task"] if soon["type"] == "follow_up" else soon["title"]) if soon else ""
+        others = todo["counts"]["all"] - todo["counts"]["mine"]
+        if step is not None and soon is None and not others:  # 아직 할 일이 생기기 전: "다 했어요"가 아니라 안내의 다음 단계를 권한다
+            return {"when": date_line, "late": False, "text": f"다음은 {step['name']}예요", "href": "", "note": step["text"], "primary": {"label": step["name"], "href": step["href"]}, "second": None}
+        note = f"다음은 {soon['due'].text} \"{what}\"" if soon else "담당에 내 이름을 적으면 여기에 모여요" if others or todo["others_soon"] else "만난 고객이 있으면 기록해요"
+        second = {"label": f"전체 할 일 {todo['counts']['all']}건 보기", "href": "/?opp=all"} if others else {"label": "다른 사람의 곧 할 일 보기", "href": "/?opp=all"} if todo["others_soon"] else None
+        return {"when": date_line, "late": False, "text": "오늘 할 일을 다 했어요" if not others else "내가 할 일은 없어요", "href": "", "note": note, "primary": write, "second": second}
+    r = todo["today"][0]
+    days = -(r["day"] - today()).days if r["day"] else 0
+    late = r["group"] == today_work.LATE
+    ago = f"{days}일 지났어요"
+    when = (f"예상 수주일이 {ago}" if r["type"] == "opportunity" and r["code"] in ("close_past", "no_next") and r["day"] == r["opp"].expected_close else ago) if late else f"{date_line} · 오늘까지" if r["day"] else date_line
+    out = {"when": when, "late": late, "note": r["source"] + (f" · AI 제안 {r['ai']}건" if r.get("ai") else ""), "second": None}
+    if r["type"] == "follow_up":
+        f = r["fu"]
+        return {**out, "text": f["task"], "href": f"/activities/{f['activity'].id}", "primary": {"label": "끝냈어요", "post": f"/follow-ups/{f['id']}/toggle", "fields": (), "toggle": True, "aria": f"끝냈어요: {f['task'][:60]}"}}
+    o, act, step = r["opp"], r["act"], r["step"]
+    if step is not None and act is step.primary:  # 띠의 말 그대로: 위 작은 글은 때, 큰 글은 할 일, 나머지는 밑에
+        big, rest = step.parts
+        said = step.when.removeprefix("다음 할 일").removeprefix(" · ")
+        out |= {"text": big, "more": rest, "when": when if late and said != when else said if late else " · ".join(x for x in (date_line, said) if x)}
+    else:
+        out["text"] = r["title"]
+    first = {"label": act.label, "href": act.href, "aria": f"{act.label}: {o.name[:60]}"}
+    if act.post:
+        first |= {"post": act.post, "fields": (*act.fields, ("seen", o.stage))}
+    second = {"label": r["second"].label, "href": r["second"].href, "aria": f"{r['second'].label}: {o.name[:60]}"} if r["second"] else None
+    return {**out, "href": f"/opportunities/{o.id}", "primary": first, "second": second}
+
+
 def todo_view(fu: str, opp: str) -> str:
     """주소 -> 오늘 할 일의 보기. 그냥 `/` 와 예전 주소 `?fu=mine` 은 내 할 일, `?opp=team` 은 우리 팀, `?opp=all` 은 전체다."""
     return opp if opp in ("team", "all") and fu != "mine" else "mine"
@@ -206,9 +248,10 @@ def home(request: Request, fu_toggled: str = "", fu: str = "", opp: str = "", ro
     from app.activity_rows import owner_matches_name
 
     now = today()
-    todo = today_work.build(db, user, now, todo_view(fu, opp), every_row=rows == "all")
+    every = rows == "all" or todo_view(fu, opp) != "mine"  # 모두 보기: 보기 고르기·담당 받기·곧 할 일까지. 그냥 홈은 맨 위 하나와 다섯 줄
+    todo = today_work.build(db, user, now, todo_view(fu, opp), every_row=every)
     view = todo["view"]
-    todo_tabs = [ui.SegTab("mine", "내 할 일", todo["counts"]["mine"], "/", view == "mine", keep=True)]
+    todo_tabs = [ui.SegTab("mine", "내 할 일", todo["counts"]["mine"], "/?rows=all", view == "mine", keep=True)]
     if todo["has_team"]:
         todo_tabs.append(ui.SegTab("team", "우리 팀", todo["counts"]["team"], "/?opp=team", view == "team"))
     todo_tabs.append(ui.SegTab("all", "전체", todo["counts"]["all"], "/?opp=all", view == "all", keep=True))
@@ -221,12 +264,13 @@ def home(request: Request, fu_toggled: str = "", fu: str = "", opp: str = "", ro
     guide = guide_steps(db, user) if fresh_install or user.guide_closed_at is None else None
     if guide and not fresh_install and all(s["done"] for s in guide):  # 네 단계를 다 해 본 사람에게는 안내가 더 할 말이 없다
         guide = None
+    sent = next(iter(intake["ready"] + intake["analyzing"]), None) if fresh_install else None  # 이미 올린 파일이 있으면 그 정리안으로
     return render(
-        request, "home.html",
+        request, "home.html", every=every and not fresh_install, sent=sent, now_do=do_now(todo, ui.today_line(now), fresh_install, sent, bool(intake["ready"]), None if fu_toggled else next((s for s in guide or [] if s["now"]), None)), next_rows=today_work.next_rows(todo),
         today=now, date_line=ui.today_line(now), summary=summary_sentence(todo["late_n"], intake["ready_count"], called, todo["today_n"]), fresh_install=fresh_install,
         guide=guide,
-        results=business_results(db, user, now), money=money, todo=todo, todo_tabs=todo_tabs, all_max=today_work.ALL_SHOWN, soon_days=today_work.SOON_DAYS,
-        all_rows="/?" + ("" if view == "mine" else f"opp={view}&") + "rows=all", take=take, intake=intake, my_proposals=mine, my_next=next_step.for_proposals(db, user, mine, settings.decks_dir, ai_off=not settings.ai_worker_enabled) if mine else {},
+        results=business_results(db, user, now), money=money, todo=todo, todo_tabs=todo_tabs, soon_days=today_work.SOON_DAYS,
+        take=take, intake=intake, my_proposals=mine, my_next=next_step.for_proposals(db, user, mine, settings.decks_dir, ai_off=not settings.ai_worker_enabled) if mine else {},
         recent=recent_activities(db), flow=flow, opp=bars, research=latest_research(db), proposals=opened, title_of=proposal_title_of(db, user, [*mine, *opened]), ai_problem=ai_problem(db),
         taken_undo=fu_lib.taken_undo(request),
         toggled=fu_lib.toggled_notice(db, fu_toggled, bool(request.query_params.get(fu_lib.UNDO_PARAM))) if fu_toggled else None,
@@ -248,6 +292,6 @@ def close_guide(user: User = Depends(require_user), db: Session = Depends(get_db
 
 @router.get("/ui/top-status")
 def top_status(request: Request, user: User = Depends(require_user)):
-    """위쪽 줄의 "AI 진행"·AI 상태 조각 (`_top_status.html`): 작업이 진행 중일 때 화면이 15초마다 다시 받는다."""
-    return render(request, "_top_status.html", user=user)
+    """위쪽 줄의 "AI 작업" 조각 (`_top_status.html`)과 메뉴 맨 아래의 AI 상태 두 자리(`_ai_status.html`, 함께 바꾼다): 작업이 진행 중일 때 화면이 15초마다 다시 받는다."""
+    return render(request, "_top_status.html", user=user, poll=True)
 
