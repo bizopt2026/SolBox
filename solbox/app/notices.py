@@ -38,12 +38,12 @@ def _ro(word: str) -> str:
     return "으로"
 
 
-def _activity_created(value: str) -> Notice | None:
-    """활동 기록을 저장한 뒤 (모양 규칙 7-9 다의 4): 내가 맡은 할 일이 홈에 몇 건 보이는지와, 고른 영업기회에 이은 니즈. 값 = 내 할 일 수.니즈 수(.이은 니즈 수)."""
+def _activity_created(value: str, where: str = "은 홈에 보여요.") -> Notice | None:
+    """활동 기록을 저장한 뒤 (모양 규칙 7-9 다의 4): 내가 맡은 할 일이 몇 건이고 어디에서 보는지(`where`: 홈에 보이지 않으면 후속 조치)와, 고른 영업기회에 이은 니즈. 값 = 내 할 일 수.니즈 수(.이은 니즈 수)."""
     parts = value.split(".")
     if len(parts) not in (2, 3) or not all(p.isascii() and p.isdecimal() and len(p) <= 4 for p in parts):
         return None
-    todo = f" 할 일 {int(parts[0])}건은 홈에 보여요." if int(parts[0]) else ""
+    todo = f" 할 일 {int(parts[0])}건{where}" if int(parts[0]) else ""
     joined = f" 니즈 {int(parts[2])}건은 고른 영업기회에 붙였어요." if len(parts) == 3 and int(parts[2]) else ""  # 저장한 것과 이은 것을 한 알림에서 말한다
     return Notice("ok", "기록을 저장했어요." + todo + joined)
 
@@ -481,6 +481,7 @@ PARAM_NOTICES: dict[str, Callable[[str], Notice | None]] = {
     "feasibility_late": lambda v: Notice("warn", f"사업성 검토 완료일을 적었어요. {int(v)}년 목표의 기한이 지난 날짜라 실적에는 들어가지 않아요.") if _year(v) else None,
     "needs_joined": lambda v: Notice("ok", f"고객 니즈 {int(v)}건을 이 고객에 이었어요. 영업기회로 묶을 수 있어요.") if v.isascii() and v.isdecimal() and 0 < len(v) <= 4 else None,
     "activity_created": lambda v: _activity_created(v),  # 활동 기록 쓰기 (입력 쉽게 3): 할 일 수.니즈 수(.영업기회에 이은 니즈 수)
+    "activity_created_list": lambda v: _activity_created(v, "은 후속 조치에 있어요."),  # 홈 첫 화면에 다 보이지 않을 때 (2027-01-01)
     "need_attached": lambda v: Notice("ok", f"니즈 {int(v)}건을 영업기회에 붙였어요.") if v.isascii() and v.isdecimal() and 0 < len(v) <= 4 else None,  # 활동 기록 상세의 "붙이기" (2027-01-01)
     "opp_win": _win_notice,
     "stage_undone": _undone_notice("stage"),

@@ -58,7 +58,7 @@ def test_form_values_still_save(user_client, db):
 def test_form_sections_and_save_bar(user_client, db):
     a = _new_activity(db, [])
     html = user_client.get(f"/activities/{a.id}/edit").text
-    for name in ("기본 정보", "원문 메모", "정리본", "후속 조치", "고객 니즈", "연결"):
+    for name in ("기본 정보", "원문 메모", "정리한 내용", "할 일", "고객 니즈", "연결"):
         assert name in html
     assert '<section class="formsec" id="raw-memo">' in html  # 필수 칸은 접지 않는다 (6차 비평 F13)
     assert 'class="row savebar"' in html

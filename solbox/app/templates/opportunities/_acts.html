@@ -3,7 +3,7 @@
 {% call(i) rows_of(acts, "rel-R6-activity", "아직 없어요. 만나거나 통화한 이야기를 적으면 여기에 모여요.") %}
   <time>{{ ui.short_date(i.obj.date, today) if i.obj.date else "날짜 없음" }}</time>
   <div><a href="{{ i.url }}">{{ i.label }}</a>{% if i.badge %} <span class="badge {{ i.badge[0] }}">{{ i.badge[1] }}</span>{% endif %}
-  {% set gist = ui.first_line(i.obj.summary_md, 60) if not i.badge else "" %}<small>{{ [ont.ACTIVITY_KINDS.get(i.obj.kind, ""), gist] | select | join(" · ") }}</small></div>
+  {% set gist = ui.summary_line(i.obj.summary_md, 60) if not i.badge else "" %}<small>{{ [ont.ACTIVITY_KINDS.get(i.obj.kind, ""), gist] | select | join(" · ") }}</small></div>
 {% endcall %}
 {% call(i) rows_of(needs, "rel-R26-customer_need", "아직 없어요. 고객이 필요하다고 한 것을 골라 묶어요.") %}
   <div><a href="{{ i.url }}">{{ i.label }}</a>{% if i.note and i.note != ont.NEED_SOURCE_DIRECT %}<small>{{ i.note }}</small>{% endif %}</div>
