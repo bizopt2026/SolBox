@@ -183,7 +183,7 @@ def test_opportunity_rows_in_order(db, world):
 def test_won_tasks_shrink_as_they_are_done(db, world):
     o = _opp(db, world, stage="won")
     s = _o(db, world, o)
-    assert s.code == "won_left" and s.when == "수주를 축하해요 · 수주 마무리 0/3" and s.parts == ("품의 결재일을 적어요.", "적으면 실적에 들어가요.") and s.primary.form == "win"
+    assert s.code == "won_left" and s.when == "수주를 축하해요 · 수주 마무리 0/3" and s.parts == ("품의 결재일을 적어요", "적으면 실적에 들어가요.") and s.primary.form == "win"
     assert [t.done for t in ns.won_state(db, world["hana"], o)] == [False, False, False]
     o.won_approved_on = TODAY
     assert _o(db, world, o).primary.href == f"/contracts/upload?opportunity_id={o.id}"

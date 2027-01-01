@@ -55,6 +55,22 @@ def test_team_filter_hides_compare_table(user_client, db):
     assert "팀별 비교" not in page and 'aria-current="page">영업1팀' in page
 
 
+def test_the_title_names_the_chosen_team_not_mine(user_client, admin_client, db):
+    """제목 밑의 팀 이름은 고른 팀이다. 틀(base.html)이 정하는 "내 팀" 이름이 덮어쓰지 않는다 (2027-01-01)."""
+    chosen = _world(db)
+    mine = Team(name="관리자의 팀")
+    db.add(mine)
+    db.flush()
+    db.scalar(select(User).where(User.role == "admin")).team_id = mine.id
+    db.commit()
+
+    def sub(query):
+        return re.search(r'class="ph-sub"[^>]*>\s*(.*?) · ', admin_client.get("/opportunities/analysis" + query).text, re.S).group(1).strip()
+
+    assert sub(f"?team={chosen.id}") == "영업1팀" and sub(f"?team={mine.id}") == "관리자의 팀"
+    assert sub("?team=none") == "팀 없음" and sub("?team=all") == "전체"
+
+
 def test_bad_params_fall_back(user_client, db):
     _world(db)
     assert user_client.get("/opportunities/analysis?period=zzz&team=abc").status_code == 200

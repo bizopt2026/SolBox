@@ -3,7 +3,7 @@
 <div class="suggest-box" role="region" aria-label="검색 미리보기">
   {% if rows %}
   <ul class="suggest-list">
-    {% for i in rows %}<li>{% if i.url %}<a href="{{ i.url }}">{% else %}<span>{% endif %}<span class="sg-kind">{{ i.kind }}</span><span class="sg-label">{{ i.label }}</span>{% if i.sub %}<small class="sg-sub">{{ i.sub }}</small>{% endif %}{% if i.url %}</a>{% else %}</span>{% endif %}</li>{% endfor %}
+    {% for i in rows %}<li>{% if i.url %}<a href="{{ i.url }}">{% else %}<span>{% endif %}<span class="sg-kind">{{ i.kind }}</span><span class="sg-label">{% for text, hit in i.marked %}{% if hit %}<b>{{ text }}</b>{% else %}{{ text }}{% endif %}{% endfor %}</span>{% if i.sub %}<small class="sg-sub">{{ i.sub }}</small>{% endif %}{% if i.url %}</a>{% else %}</span>{% endif %}</li>{% endfor %}
   </ul>
   {% else %}<p class="muted sg-none">‘{{ result.q }}’에 맞는 것이 없어요.</p>{% endif %}
   <div class="sg-foot">

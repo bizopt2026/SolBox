@@ -53,7 +53,7 @@ def test_briefing_card(user_client, db):
     o, ins, a = _world(db, suggestions=False)
     page = user_client.get(f"/opportunities/{o.id}").text
     card = page.split('id="brief"')[1].split("</section>")[0]
-    assert "규모 확대에 합의했어요." in card and "A사 경쟁" in card and "단가 회신" in card and "AI가 썼어요 · 아직 확인 안 함" in card and "다시 분석" in card
+    assert "규모 확대에 합의했어요." in card and "A사 경쟁" in card and "단가 회신" in card and "AI가 썼어요 · 활동 기록과 맞는지 보고 쓰세요" in card and "다시 분석" in card
     assert 'id="ai-band"' not in page
 
 

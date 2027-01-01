@@ -770,6 +770,11 @@ def history_rows(db: Session, opp: Opportunity, today) -> list[dict]:
     return rows
 
 
+def stage_dates(opp: Opportunity) -> dict:
+    """단계마다 마지막으로 들어간 날 {단계: 날짜} (단계 길의 작은 글). 만들 때의 첫 단계는 만든 날의 이력 줄에서 나온다. 이력이 없는 옛 기록은 비어 있다."""
+    return {ch.to_stage: ch.changed_at.date() for ch in sorted(opp.stage_changes, key=lambda c: (c.changed_at, c.id)) if ch.to_stage and ch.changed_at}
+
+
 def skipped_stages(opp: Opportunity) -> list[str]:
     """지금 단계 앞의 흐름 단계 중 한 번도 들어간 적 없는 단계 (단계 이력 기준, 8차 비평 F1). 이력이 없는 옛 기록은 모른다 → 없음.
     확인 항목을 체크하지 않은 것은 "건너뜀" 이 아니다 (그건 "확인 0/n")."""
