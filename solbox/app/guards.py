@@ -64,7 +64,7 @@ def _change_of(obj, model=None) -> str:
         parts = [obj.customer_id, obj.project_id, obj.opportunity_id, obj.request_memo, list(obj.extra_solution_ids or [])]
         if getattr(obj, "business_types", ""):  # 검토 사업방식 (베타 Y): 비어 있으면 예전 표시와 같다
             parts.append(obj.business_types)
-        if getattr(obj, "target_kind", None) == "group":  # 다수 고객 제안: 그룹 이름·신규 사업도 본다 (특정 고객 제안의 표시는 예전과 같다). 붙인 고객은 연결 표라 열 줄로는 읽을 수 없어 뺀다
+        if getattr(obj, "target_kind", None) == "group":  # 여러 고객 제안: 그룹 이름·신규 사업도 본다 (특정 고객 제안의 표시는 예전과 같다). 붙인 고객은 연결 표라 열 줄로는 읽을 수 없어 뺀다
             parts += [obj.group_name, obj.bm_id]
         return json.dumps(parts, ensure_ascii=False)
     if issubclass(model, User):

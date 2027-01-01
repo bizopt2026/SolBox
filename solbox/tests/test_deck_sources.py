@@ -195,4 +195,4 @@ def test_hidden_names_do_not_leak_anywhere_in_the_customer_file(user_client, db,
     text = _all_text(path)
     assert not _lines(path) and not any(n in text for n in [*names, "요금 전망 조사", "card.md", "opportunities"])
     assert not any(s.has_notes_slide for s in Presentation(path).slides)
-    assert len(found) == 1 and "출처 가운데 4개" in found[0]["text"] and not any(n in json.dumps(found, ensure_ascii=False) for n in names)
+    assert len(found) == 1 and "출처 4개를" in found[0]["text"] and not any(n in json.dumps(found, ensure_ascii=False) for n in names)

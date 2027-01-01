@@ -69,11 +69,10 @@ def draft(app, user_client, db, settings, fake_claude):
 
 def test_draft_shows_everything_ai_filled_while_folded(draft):
     text, fields = shown(draft)
-    for value in ("전력비 부담", "견적 송부", "김과장", "26.11.20", "현장 확인", "정하지 않음", "전력비를 줄이고 싶음", "한빛병원", "AI 에너지 절감", "분야 정하지 않음"):
+    for value in ("전력비 부담", "견적 송부", "김과장", "26.11.20", "현장 확인", "정하지 않음", "전력비를 줄이고 싶음", "한빛병원", "AI 에너지 절감", "분야 정하지 않음", "전력비 미팅"):
         assert value in text, value
     names = [n for n, _ in fields]
-    assert not {"fu_task", "fu_owner", "fu_due", "ds_content", "summary_md"} & set(names)  # 고치는 칸은 "고치기" 안에 있다
-    assert ("title", "전력비 미팅") in fields
+    assert not {"fu_task", "fu_owner", "fu_due", "ds_content", "summary_md", "title"} & set(names)  # 고치는 칸은 "고치기"와 "바꾸기" 안에 있다
 
 
 def test_draft_has_far_fewer_open_fields(draft):

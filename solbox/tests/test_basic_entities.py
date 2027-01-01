@@ -9,7 +9,7 @@ def test_customer_create_search_edit(user_client, db, settings):
     assert r.status_code == 303
     c = db.query(Customer).one()
     assert c.created_by_id is not None
-    assert nloc(r) == f"/customers/{c.id}?notice=created"
+    assert nloc(r) == f"/customers/{c.id}?notice=created.customer"
     assert (settings.knowledge_dir / "customers" / f"{c.id}.md").exists()
     assert "한빛병원" in user_client.get("/customers?q=한빛").text
     assert "한빛병원" not in user_client.get("/customers?q=없는이름").text

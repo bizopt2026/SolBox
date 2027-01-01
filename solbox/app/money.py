@@ -68,3 +68,11 @@ def edit_text(value: int | None) -> str:
     if _MAN <= value < _EOK and value % _MAN == 0:
         return f"{value // _MAN:,}만"
     return f"{value:,}"
+
+
+def shown_text(text: str | None) -> str:
+    """칸에 적은 금액 글을 화면의 금액 글로 ("3.5억" → "3억 5천만 원"). 읽을 수 없으면 적은 그대로 (고치라는 말은 칸의 오류가 한다)."""
+    try:
+        return format_amount(parse_amount(text))
+    except ValueError:
+        return text or ""

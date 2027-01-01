@@ -5,12 +5,13 @@
 {% set title = (activity.title or "(제목 없음)") if activity else none %}
 {{ page_header("활동 기록 " ~ ("수정" if activity else "쓰기"), crumbs=ui.crumbs("activity", title, ("/activities/" ~ activity.id) if activity else none, "수정" if activity else "쓰기"), sub=(title if activity else none)) }}
 {{ form_error(error) }}
-{% if not activity and request.query_params.get("manual") %}{% set back = request.query_params.multi_items() | rejectattr(0, "in", ["manual", "notice", "nt"]) | list %}<p class="muted memo-back">메모를 붙여 넣고 정리하려면 <a href="/activities/new{{ ("?" ~ (back | urlencode)) if back }}">메모로 쓰기</a>로 돌아가요. 연결한 고객·영업기회는 그대로 따라가요.</p>{% endif %}{# 8차 비평 F17: 직접 채우기에서 메모로 돌아갈 길 #}
+{% if not activity and request.query_params.get("manual") %}{% set back = request.query_params.multi_items() | rejectattr(0, "in", ["manual", "notice", "nt"]) | list %}<p class="memo-back"><a href="/activities/new{{ ("?" ~ (back | urlencode)) if back }}">글만 적고 AI에게 맡기기</a></p>{% endif %}{# 8차 비평 F17: 직접 채우기에서 글만 적는 화면으로 돌아갈 길. 이어 둔 고객·영업기회는 그대로 따라간다 #}
 {% block form_intro %}{% endblock %}
-<form method="post" action="{{ "/activities/" ~ activity.id if activity else "/activities" }}" class="form-page">
+<form method="post" action="{{ "/activities/" ~ activity.id if activity else "/activities" }}" class="form-page{{ "" if activity else " ask" }}">
   {% if activity %}{{ rev_fields(activity, conflict, "/activities/" ~ activity.id) }}{% else %}{{ form_token() }}{% endif %}
   {% if not activity and f.memo_id %}<input type="hidden" name="memo_id" value="{{ f.memo_id }}">{% endif %}{% if not activity and f.chat_message %}<input type="hidden" name="chat_message" value="{{ f.chat_message }}">{% endif %}
+  {% set ask = not activity %}
   {% include "activities/_form_fields.html" %}
-  {{ save_bar("/activities/" ~ activity.id if activity else "/activities") }}
+  {{ save_bar("/activities/" ~ activity.id if activity else "/activities", "저장" if activity else "활동 기록 저장", after=none if activity else "저장하면 기록 화면이 열리고 팀이 함께 봐요.") }}
 </form>
 {% endblock %}

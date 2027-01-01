@@ -85,3 +85,9 @@ def test_chart_amount_is_short():
 def test_edit_text_round_trips(value, text):
     assert money.edit_text(value) == text
     assert money.parse_amount(text) == value
+
+
+@pytest.mark.parametrize("typed, shown", [("3.5억", "3억 5천만 원"), ("350000000", "3억 5천만 원"), ("", ""), (None, ""), ("세 배", "세 배")])
+def test_a_typed_amount_is_shown_the_same_way_outside_its_box(typed, shown):
+    """접힌 줄과 글로 보이는 값도 같은 글이고, 읽을 수 없는 글은 적은 그대로 보인다."""
+    assert money.shown_text(typed) == shown

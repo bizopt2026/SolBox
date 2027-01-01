@@ -167,7 +167,7 @@ def test_tab_counts_equal_the_title_after_the_press(user_client, db, monkeypatch
     _opp(db, "내 다음 주", next_step="방문", next_step_due=TODAY + timedelta(days=5))
     assert "오늘 할 일 <span class=\"count\">0건</span>" in user_client.get(ALL).text and "다른 사람의 곧 할 일" not in _now(user_client.get("/").text)
     _opp(db, "동료 다음 주", owner_user_id=lee.id, next_step="방문", next_step_due=TODAY + timedelta(days=5))
-    assert "다른 사람의 곧 할 일 보기" in _now(user_client.get("/").text)
+    assert "다른 사람의 곧 할 일" not in _now(user_client.get("/").text)  # 내 일을 다 한 날 남의 곧 할 일을 권하지 않는다 (디자인팀 2027-01-01)
     for n in (1, 2):
         _opp(db, f"동료 {n}", owner_user_id=lee.id)
     said = re.search(r"전체 할 일 (\d+)건 보기", _now(user_client.get("/").text))[1]

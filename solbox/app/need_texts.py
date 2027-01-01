@@ -62,7 +62,7 @@ def _cut(text: str) -> str:
 
 
 def for_proposal(db: Session, p: Proposal) -> list[CustomerNeed]:
-    """제안에 쓸 니즈: 이 제안의 영업기회가 묶은 것 먼저, 그다음 그 고객(다수 고객 제안은 붙인 고객들)의 진행 중인 것."""
+    """제안에 쓸 니즈: 이 제안의 영업기회가 묶은 것 먼저, 그다음 그 고객(여러 고객 제안은 붙인 고객들)의 진행 중인 것."""
     group = p.target_kind == ontology.PROPOSAL_TARGET_GROUP
     rows = of_customers(db, [c.id for c in p.group_customers] if group else [p.customer_id])
     rows = [n for n in rows if needs.effective_status(n) not in CLOSED]

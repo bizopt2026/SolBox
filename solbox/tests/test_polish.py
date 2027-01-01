@@ -323,7 +323,7 @@ def test_detail_main_column_carries_the_relation_cards(user_client, db, path):
     main = re.search(r'<div class="dmain">.*?<aside', html, re.S).group(0)
     if path == "customers":  # 고객 상세는 빈 관계 카드를 왼쪽에 늘어놓지 않는다 (8차 비평): 접촉 안내 한 줄 + 옆 칸 카드
         aside = re.search(r'<aside class="daside".*?</aside>', html, re.S).group(0)
-        assert "아직 접촉 기록이 없어요" in main and "main-rel" in aside and "+ " in html
+        assert "아직 접촉 기록이 없어요" in main and 'class="card linked"' in aside and "+ " in html
     elif path in ("partners", "projects"):
         assert ("card stack main-rel" in main and "head-actions" in main) or 'class="card empty-rels"' in main  # 빈 카드는 한 장에 모은다 (UX 2026-12-02)
         assert "+ " in main
@@ -355,13 +355,17 @@ def test_customer_main_column_lists_projects_and_counts(user_client, db):
     db.commit()
     html = user_client.get(f"/customers/{c.id}").text
     main = html.split('<aside class="daside"', 1)[1]  # 프로젝트 같은 짧은 목록은 옆 칸 (4차 개선)
-    assert "설비 유지보수" in main and re.search(r"<h2>프로젝트<span class=\"count\">1건</span></h2>", main)
-    assert f"/projects?customer_id={c.id}" in main  # 모두 보기
+    assert "설비 유지보수" in main and re.search(r"<dt>프로젝트</dt>", main)
+    assert f"/projects?customer_id={c.id}" not in main  # 다 보이면 "모두 보기" 를 두지 않는다 (2027-01-01)
     aside = html.split('<aside class="daside"', 1)[1]
     aside = re.sub(r'<section class="card hist-card link-hist".*?</section>', "", aside, flags=re.S)  # 접힌 연결 이력 카드(2026-12-02)는 이력이라 뺀다
     related = aside.split('class="card related stack"')[1].split("</section>")[0] if 'class="card related stack"' in aside else ""
     assert "설비 유지보수" not in related, "\"연결된 것\" 카드에 프로젝트 카드의 프로젝트가 다시 나오지 않는다"
     assert aside.count("설비 유지보수") == 1
+    db.add_all([Project(name=f"둘째 사업 {i}", customer_id=c.id) for i in range(5)])
+    db.commit()
+    aside = user_client.get(f"/customers/{c.id}").text.split('<aside class="daside"', 1)[1]
+    assert f'href="/projects?customer_id={c.id}">모두 보기</a>' in aside and "<dt>프로젝트 6건</dt>" in aside
 
 
 # ---- 오류가 가리키는 칸: 라우터가 이름을 직접 건넨다 ----
